@@ -35,6 +35,8 @@ services:
       HOST: 0.0.0.0
       PORT: "3001"
       DATABASE_URL: postgres://wenshu:wenshu@db:5432/wenshu
+      ADMIN_EMAIL: admin@wenshu.local
+      ADMIN_PASSWORD: wenshu-admin
     depends_on:
       db:
         condition: service_healthy
