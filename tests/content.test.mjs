@@ -108,7 +108,7 @@ before(async () => {
   const login = await app.inject({
     method: 'POST',
     url: '/auth/login',
-    payload: { email: adminEmail, password: adminPassword },
+    payload: { account: adminEmail, password: adminPassword },
   })
   assert.equal(login.statusCode, 200)
   token = login.json().token
@@ -130,14 +130,13 @@ test('columns and articles', async (t) => {
     const column = await app.inject({
       method: 'POST',
       url: '/admin/columns',
-      payload: { name: '未登录栏目', sort: 1 },
+      payload: { name: '未登录栏目' },
     })
     const article = await app.inject({
       method: 'POST',
       url: '/admin/articles',
       payload: {
         title: '未登录文章',
-        summary: '摘要',
         body: markdown,
         columnId: '1',
       },
@@ -148,7 +147,7 @@ test('columns and articles', async (t) => {
       method: 'POST',
       url: '/admin/columns',
       headers: { authorization: 'Bearer not-a-session' },
-      payload: { name: '无效令牌', sort: 1 },
+      payload: { name: '无效令牌' },
     })
 
     assert.equal(column.statusCode, 401)
@@ -170,22 +169,109 @@ test('columns and articles', async (t) => {
     )
   })
 
-  await t.test('blank column names and non-integer sorts are rejected', async () => {
+  await t.test('column create does not require a sort field', async () => {
     const blank = await app.inject({
       method: 'POST',
       url: '/admin/columns',
       headers: authHeaders(),
-      payload: { name: ' \n\t ', sort: 1 },
-    })
-    const fraction = await app.inject({
-      method: 'POST',
-      url: '/admin/columns',
-      headers: authHeaders(),
-      payload: { name: '新闻', sort: 1.5 },
+      payload: { name: ' \n\t ' },
     })
     assert.equal(blank.statusCode, 400)
     assert.deepEqual(blank.json(), { error: 'bad request' })
-    assert.equal(fraction.statusCode, 400)
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/admin/columns',
+      headers: authHeaders(),
+      payload: { name: '默认排序栏目' },
+    })
+    assert.equal(created.statusCode, 201)
+    assert.equal(created.json().name, '默认排序栏目')
+    assert.equal(created.json().sort, 0)
+    const stored = await pool.query('SELECT sort FROM columns WHERE id = $1::bigint', [created.json().id])
+    assert.equal(stored.rows[0].sort, 0)
+
+    const ignoredSort = await app.inject({
+      method: 'POST',
+      url: '/admin/columns',
+      headers: authHeaders(),
+      payload: { name: '忽略排序', sort: 9 },
+    })
+    assert.equal(ignoredSort.statusCode, 201)
+    assert.equal(ignoredSort.json().sort, 0)
+
+    const removedCreated = await app.inject({
+      method: 'DELETE',
+      url: `/admin/columns/${created.json().id}`,
+      headers: authHeaders(),
+    })
+    const removedIgnored = await app.inject({
+      method: 'DELETE',
+      url: `/admin/columns/${ignoredSort.json().id}`,
+      headers: authHeaders(),
+    })
+    assert.equal(removedCreated.statusCode, 204)
+    assert.equal(removedIgnored.statusCode, 204)
+    const afterCounts = await counts()
+    assert.equal(afterCounts.columns, 0)
+    assert.equal(afterCounts.articles, 0)
+  })
+
+  await t.test('article create does not accept a summary field', async () => {
+    const column = await app.inject({
+      method: 'POST',
+      url: '/admin/columns',
+      headers: authHeaders(),
+      payload: { name: '摘要测试栏目' },
+    })
+    assert.equal(column.statusCode, 201)
+    const columnIdForSummary = column.json().id
+
+    const rejected = await app.inject({
+      method: 'POST',
+      url: '/admin/articles',
+      headers: authHeaders(),
+      payload: {
+        title: '带摘要',
+        summary: '不应保存',
+        body: markdown,
+        columnId: columnIdForSummary,
+      },
+    })
+    assert.equal(rejected.statusCode, 400)
+    assert.deepEqual(rejected.json(), { error: 'bad request' })
+    assert.equal((await counts()).articles, 0)
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/admin/articles',
+      headers: authHeaders(),
+      payload: {
+        title: '无摘要文章',
+        body: markdown,
+        columnId: columnIdForSummary,
+      },
+    })
+    assert.equal(created.statusCode, 201)
+    assert.equal(created.json().summary, '')
+    assert.equal(created.json().status, 'draft')
+    assert.equal(created.json().publishedAt, null)
+    const stored = await pool.query('SELECT summary, status FROM articles WHERE id = $1::bigint', [created.json().id])
+    assert.equal(stored.rows[0].summary, '')
+    assert.equal(stored.rows[0].status, 'draft')
+
+    const removedArticle = await app.inject({
+      method: 'DELETE',
+      url: `/admin/articles/${created.json().id}`,
+      headers: authHeaders(),
+    })
+    const removedColumn = await app.inject({
+      method: 'DELETE',
+      url: `/admin/columns/${columnIdForSummary}`,
+      headers: authHeaders(),
+    })
+    assert.equal(removedArticle.statusCode, 204)
+    assert.equal(removedColumn.statusCode, 204)
     const afterCounts = await counts()
     assert.equal(afterCounts.columns, 0)
     assert.equal(afterCounts.articles, 0)
@@ -196,18 +282,18 @@ test('columns and articles', async (t) => {
       method: 'POST',
       url: '/admin/columns',
       headers: authHeaders(),
-      payload: { name: '  新闻  ', sort: 2 },
+      payload: { name: '  新闻  ' },
     })
     const earlier = await app.inject({
       method: 'POST',
       url: '/admin/columns',
       headers: authHeaders(),
-      payload: { name: '随笔', sort: 0 },
+      payload: { name: '随笔' },
     })
     assert.equal(later.statusCode, 201)
     assert.equal(earlier.statusCode, 201)
     assert.equal(later.json().name, '新闻')
-    assert.equal(later.json().sort, 2)
+    assert.equal(later.json().sort, 0)
     assert.equal(earlier.json().sort, 0)
     columnId = later.json().id
     otherColumnId = earlier.json().id
@@ -216,20 +302,20 @@ test('columns and articles', async (t) => {
       method: 'PATCH',
       url: `/admin/columns/${columnId}`,
       headers: authHeaders(),
-      payload: { name: '  新闻专栏  ', sort: 4 },
+      payload: { name: '  新闻专栏  ' },
     })
     assert.equal(renamed.statusCode, 200)
     assert.equal(renamed.json().name, '新闻专栏')
-    assert.equal(renamed.json().sort, 4)
+    assert.equal(renamed.json().sort, 0)
     const renamedRow = await pool.query('SELECT name, sort FROM columns WHERE id = $1::bigint', [columnId])
     assert.equal(renamedRow.rows[0].name, '新闻专栏')
-    assert.equal(renamedRow.rows[0].sort, 4)
+    assert.equal(renamedRow.rows[0].sort, 0)
 
     const missingColumn = await app.inject({
       method: 'POST',
       url: '/admin/articles',
       headers: authHeaders(),
-      payload: { title: '无栏目', summary: '', body: markdown, columnId: '999999' },
+      payload: { title: '无栏目', body: markdown, columnId: '999999' },
     })
     assert.equal(missingColumn.statusCode, 400)
     assert.deepEqual(missingColumn.json(), { error: 'bad request' })
@@ -243,7 +329,7 @@ test('columns and articles', async (t) => {
     assert.equal(listed.statusCode, 200)
     assert.deepEqual(
       listed.json().map((column) => column.name),
-      ['随笔', '新闻专栏'],
+      ['新闻专栏', '随笔'],
     )
 
     const created = await app.inject({
@@ -252,7 +338,6 @@ test('columns and articles', async (t) => {
       headers: authHeaders(),
       payload: {
         title: '  验收文章标题  ',
-        summary: '摘要',
         body: markdown,
         columnId,
         status: 'published',
@@ -262,7 +347,7 @@ test('columns and articles', async (t) => {
     assert.equal(created.statusCode, 201)
     const article = created.json()
     assert.equal(article.title, '验收文章标题')
-    assert.equal(article.summary, '摘要')
+    assert.equal(article.summary, '')
     assert.equal(article.body, markdown)
     assert.equal(article.columnId, columnId)
     assert.equal(article.status, 'draft')
@@ -277,6 +362,7 @@ test('columns and articles', async (t) => {
     )
     assert.equal(stored.rowCount, 1)
     assert.equal(stored.rows[0].title, '验收文章标题')
+    assert.equal(stored.rows[0].summary, '')
     assert.equal(stored.rows[0].body, markdown)
     assert.equal(stored.rows[0].column_id, columnId)
     assert.equal(stored.rows[0].status, 'draft')
@@ -315,13 +401,29 @@ test('columns and articles', async (t) => {
   })
 
   await t.test('patch edits text and column without publishing', async () => {
+    await pool.query(`UPDATE articles SET summary = '旧摘要' WHERE id = $1::bigint`, [articleId])
+    const rejected = await app.inject({
+      method: 'PATCH',
+      url: `/admin/articles/${articleId}`,
+      headers: authHeaders(),
+      payload: {
+        title: '不该改',
+        summary: '新摘要',
+        body: editedMarkdown,
+        columnId: otherColumnId,
+      },
+    })
+    assert.equal(rejected.statusCode, 400)
+    const unchanged = await pool.query('SELECT title, summary FROM articles WHERE id = $1::bigint', [articleId])
+    assert.equal(unchanged.rows[0].title, '验收文章标题')
+    assert.equal(unchanged.rows[0].summary, '旧摘要')
+
     const patched = await app.inject({
       method: 'PATCH',
       url: `/admin/articles/${articleId}`,
       headers: authHeaders(),
       payload: {
         title: '改后的标题',
-        summary: '改后的摘要',
         body: editedMarkdown,
         columnId: otherColumnId,
         status: 'published',
@@ -330,7 +432,7 @@ test('columns and articles', async (t) => {
     })
     assert.equal(patched.statusCode, 200)
     assert.equal(patched.json().title, '改后的标题')
-    assert.equal(patched.json().summary, '改后的摘要')
+    assert.equal(patched.json().summary, '旧摘要')
     assert.equal(patched.json().body, editedMarkdown)
     assert.equal(patched.json().columnId, otherColumnId)
     assert.equal(patched.json().status, 'draft')

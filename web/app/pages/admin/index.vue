@@ -1,104 +1,153 @@
 <template>
   <main
-    v-if="!currentEmail"
-    class="login"
+    v-if="!currentAccount"
+    class="admin-screen login-screen"
   >
-    <h1>文枢后台</h1>
-    <el-form
-      label-position="top"
-      @submit.prevent="onLogin"
-    >
-      <el-form-item label="邮箱">
-        <el-input
-          v-model="emailInput"
-          type="email"
-          name="email"
-          autocomplete="username"
-          required
-        />
-      </el-form-item>
-      <el-form-item label="密码">
-        <el-input
-          v-model="password"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          required
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button
-          type="primary"
-          native-type="submit"
-          :disabled="pending"
-          :loading="pending"
-        >
-          登录
-        </el-button>
-      </el-form-item>
-    </el-form>
-    <p v-if="errorMessage">
-      {{ errorMessage }}
-    </p>
+    <div class="login-card">
+      <h1 class="login-title">
+        文枢
+      </h1>
+      <p class="login-note">
+        登录后管理栏目和文章
+      </p>
+      <el-form
+        class="login-form"
+        label-position="top"
+        @submit.prevent="onLogin"
+      >
+        <el-form-item label="账号">
+          <el-input
+            v-model="accountInput"
+            name="account"
+            autocomplete="username"
+            :disabled="pending"
+          />
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input
+            v-model="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            :disabled="pending"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button
+            class="login-submit"
+            type="primary"
+            native-type="submit"
+            :disabled="pending"
+          >
+            {{ pending ? '登录中' : '登录' }}
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <p
+        v-if="errorMessage"
+        class="form-error"
+      >
+        {{ errorMessage }}
+      </p>
+    </div>
   </main>
   <el-container
     v-else
-    class="admin-shell"
-    direction="vertical"
+    class="admin-screen shell"
+    direction="horizontal"
   >
-    <el-header
-      class="admin-header"
-      height="60px"
+    <button
+      v-if="drawerOpen"
+      type="button"
+      class="sidebar-backdrop"
+      aria-label="关闭菜单"
+      @click="drawerOpen = false"
+    />
+    <el-aside
+      class="sidebar"
+      :class="{ 'is-open': drawerOpen }"
+      width="220px"
     >
-      <span class="admin-brand">文枢</span>
-      <div class="admin-account">
-        <el-text tag="span">
-          {{ currentEmail }}
-        </el-text>
-        <el-button
-          :disabled="pending"
-          @click="onLogout"
-        >
-          退出
-        </el-button>
+      <div class="brand">
+        文枢
       </div>
-    </el-header>
-    <el-container class="admin-body">
-      <el-aside
-        class="admin-aside"
-        width="200px"
+      <el-menu
+        class="side-menu"
+        :default-active="section"
+        @select="onSelectSection"
       >
-        <el-menu
-          class="admin-menu"
-          :default-active="section"
-          @select="onSelectSection"
+        <el-menu-item index="columns">
+          栏目
+        </el-menu-item>
+        <el-menu-item index="articles">
+          文章
+        </el-menu-item>
+      </el-menu>
+    </el-aside>
+    <el-container
+      class="workspace"
+      direction="vertical"
+    >
+      <el-header
+        class="topbar"
+        height="64px"
+      >
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="menu-button"
+            @click="drawerOpen = true"
+          >
+            菜单
+          </button>
+          <h1 class="page-title">
+            {{ pageTitle }}
+          </h1>
+        </div>
+        <div class="topbar-right">
+          <el-radio-group
+            v-if="section === 'articles'"
+            v-model="articleFilter"
+            class="article-filter"
+            @change="onArticleFilterChange"
+          >
+            <el-radio-button value="">
+              全部
+            </el-radio-button>
+            <el-radio-button value="draft">
+              草稿
+            </el-radio-button>
+            <el-radio-button value="published">
+              已发布
+            </el-radio-button>
+          </el-radio-group>
+          <el-button
+            type="primary"
+            :disabled="contentPending"
+            @click="onCreate"
+          >
+            新建
+          </el-button>
+          <span class="account-label">{{ currentAccount }}</span>
+          <el-button
+            :disabled="pending"
+            @click="onLogout"
+          >
+            退出
+          </el-button>
+        </div>
+      </el-header>
+      <el-main class="content">
+        <p
+          v-if="errorMessage"
+          class="form-error"
         >
-          <el-menu-item index="columns">
-            栏目
-          </el-menu-item>
-          <el-menu-item index="articles">
-            文章
-          </el-menu-item>
-        </el-menu>
-      </el-aside>
-      <el-main class="admin-main">
-        <p v-if="errorMessage">
           {{ errorMessage }}
         </p>
         <section
           v-if="section === 'columns'"
           class="panel"
         >
-          <div class="panel-heading">
-            <h2>栏目</h2>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateColumn"
-            >
-              新建栏目
-            </el-button>
-          </div>
           <el-text
             v-if="columnMessage"
             type="danger"
@@ -106,44 +155,42 @@
           >
             {{ columnMessage }}
           </el-text>
-          <el-table
-            :data="columns"
-            empty-text="还没有栏目"
-          >
-            <el-table-column
-              prop="name"
-              label="名称"
-            />
-            <el-table-column
-              prop="sort"
-              label="排序"
-              width="120"
-            />
-            <el-table-column
-              label="操作"
-              width="200"
+          <div class="data-card">
+            <el-table
+              :data="columns"
+              empty-text="还没有栏目"
             >
-              <template #default="{ row }">
-                <el-button
-                  size="small"
-                  :disabled="contentPending"
-                  @click="openEditColumn(row)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  size="small"
-                  type="danger"
-                  :disabled="contentPending"
-                  @click="onDeleteColumn(row)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+              <el-table-column
+                prop="name"
+                label="名称"
+              />
+              <el-table-column
+                label="操作"
+                width="180"
+              >
+                <template #default="{ row }">
+                  <el-button
+                    size="small"
+                    :disabled="contentPending"
+                    @click="openEditColumn(row)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                    size="small"
+                    type="danger"
+                    :disabled="contentPending"
+                    @click="onDeleteColumn(row)"
+                  >
+                    删除
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
           <el-dialog
             v-model="columnDialogVisible"
+            class="admin-dialog"
             :title="editingColumnId ? '编辑栏目' : '新建栏目'"
             width="480px"
             append-to-body
@@ -165,13 +212,7 @@
                 <el-input
                   v-model="columnName"
                   name="column-name"
-                />
-              </el-form-item>
-              <el-form-item label="排序">
-                <el-input-number
-                  v-model="columnSort"
-                  :step="1"
-                  :step-strictly="true"
+                  :disabled="contentPending"
                 />
               </el-form-item>
             </el-form>
@@ -185,7 +226,6 @@
               <el-button
                 type="primary"
                 :disabled="contentPending"
-                :loading="contentPending"
                 @click="onSaveColumn"
               >
                 保存
@@ -198,32 +238,6 @@
           v-else
           class="panel"
         >
-          <div class="panel-heading">
-            <h2>文章</h2>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateArticle"
-            >
-              新建文章
-            </el-button>
-          </div>
-          <div class="toolbar">
-            <el-radio-group
-              v-model="articleFilter"
-              @change="onArticleFilterChange"
-            >
-              <el-radio-button value="">
-                全部
-              </el-radio-button>
-              <el-radio-button value="draft">
-                草稿
-              </el-radio-button>
-              <el-radio-button value="published">
-                已发布
-              </el-radio-button>
-            </el-radio-group>
-          </div>
           <el-text
             v-if="articleMessage"
             type="danger"
@@ -231,77 +245,79 @@
           >
             {{ articleMessage }}
           </el-text>
-          <el-table
-            :data="articles"
-            empty-text="还没有文章"
-          >
-            <el-table-column
-              prop="title"
-              label="标题"
-            />
-            <el-table-column
-              label="栏目"
-              width="160"
+          <div class="data-card">
+            <el-table
+              :data="articles"
+              :empty-text="articleEmptyText"
             >
-              <template #default="{ row }">
-                {{ columnLabel(row.columnId) }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              label="状态"
-              width="100"
-            >
-              <template #default="{ row }">
-                {{ statusLabel(row.status) }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              label="发布时间"
-              width="200"
-            >
-              <template #default="{ row }">
-                {{ formatPublishedAt(row.publishedAt) }}
-              </template>
-            </el-table-column>
-            <el-table-column
-              label="操作"
-              width="280"
-            >
-              <template #default="{ row }">
-                <el-button
-                  size="small"
-                  :disabled="contentPending"
-                  @click="openEditArticle(row)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  size="small"
-                  :disabled="contentPending || row.status === 'published'"
-                  @click="onPublish(row)"
-                >
-                  发布
-                </el-button>
-                <el-button
-                  size="small"
-                  :disabled="contentPending || row.status === 'draft'"
-                  @click="onUnpublish(row)"
-                >
-                  撤回
-                </el-button>
-                <el-button
-                  size="small"
-                  type="danger"
-                  :disabled="contentPending"
-                  @click="onDeleteArticle(row)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+              <el-table-column
+                prop="title"
+                label="标题"
+              />
+              <el-table-column
+                label="栏目"
+                width="160"
+              >
+                <template #default="{ row }">
+                  {{ columnLabel(row.columnId) }}
+                </template>
+              </el-table-column>
+              <el-table-column
+                label="状态"
+                width="120"
+              >
+                <template #default="{ row }">
+                  <span
+                    class="status-pill"
+                    :class="row.status === 'published' ? 'is-published' : 'is-draft'"
+                  >
+                    {{ statusLabel(row.status) }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                label="操作"
+                width="340"
+              >
+                <template #default="{ row }">
+                  <el-button
+                    size="small"
+                    :disabled="contentPending"
+                    @click="openEditArticle(row)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                    v-if="row.status === 'draft'"
+                    size="small"
+                    :disabled="contentPending"
+                    @click="onPublish(row)"
+                  >
+                    发布
+                  </el-button>
+                  <el-button
+                    v-if="row.status === 'published'"
+                    size="small"
+                    :disabled="contentPending"
+                    @click="onUnpublish(row)"
+                  >
+                    撤回到草稿
+                  </el-button>
+                  <el-button
+                    size="small"
+                    type="danger"
+                    :disabled="contentPending"
+                    @click="onDeleteArticle(row)"
+                  >
+                    删除
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
           <el-dialog
             v-model="articleDialogVisible"
+            class="admin-dialog"
             :title="editingArticleId ? '编辑文章' : '新建文章'"
             width="640px"
             append-to-body
@@ -323,26 +339,14 @@
                 <el-input
                   v-model="articleTitle"
                   name="article-title"
-                />
-              </el-form-item>
-              <el-form-item label="摘要">
-                <el-input
-                  v-model="articleSummary"
-                  type="textarea"
-                  :rows="3"
-                />
-              </el-form-item>
-              <el-form-item label="正文">
-                <el-input
-                  v-model="articleBody"
-                  type="textarea"
-                  :rows="8"
+                  :disabled="contentPending"
                 />
               </el-form-item>
               <el-form-item label="栏目">
                 <el-select
                   v-model="articleColumnId"
                   placeholder="选择栏目"
+                  :disabled="contentPending"
                 >
                   <el-option
                     v-for="column in columns"
@@ -351,6 +355,15 @@
                     :value="column.id"
                   />
                 </el-select>
+              </el-form-item>
+              <el-form-item label="正文">
+                <el-input
+                  v-model="articleBody"
+                  type="textarea"
+                  :rows="10"
+                  placeholder="支持 Markdown"
+                  :disabled="contentPending"
+                />
               </el-form-item>
             </el-form>
             <template #footer>
@@ -363,7 +376,6 @@
               <el-button
                 type="primary"
                 :disabled="contentPending"
-                :loading="contentPending"
                 @click="onSaveArticle"
               >
                 保存
@@ -377,21 +389,23 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, useRuntimeConfig } from '#imports'
+import { ElMessageBox } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
+import { computed, onMounted, ref, useRuntimeConfig } from '#imports'
 
 const tokenStorageKey = 'wenshu.admin.token'
 const apiBase = useRuntimeConfig().public.apiBase
-const currentEmail = ref('')
-const emailInput = ref('')
+const currentAccount = ref('')
+const accountInput = ref('')
 const password = ref('')
 const errorMessage = ref('')
 const pending = ref(false)
 const contentPending = ref(false)
+const drawerOpen = ref(false)
 
 type Column = {
   id: string
   name: string
-  sort: number
 }
 
 type ArticleStatus = 'draft' | 'published'
@@ -399,11 +413,9 @@ type ArticleStatus = 'draft' | 'published'
 type Article = {
   id: string
   title: string
-  summary: string
   body: string
   columnId: string
   status: ArticleStatus
-  publishedAt: string | null
 }
 
 type RequestFailure = 'unauthorized' | 'network'
@@ -415,18 +427,27 @@ const articleMessage = ref('')
 const columnFormMessage = ref('')
 const articleFormMessage = ref('')
 const columnName = ref('')
-const columnSort = ref<number | null | undefined>(0)
 const editingColumnId = ref<string | null>(null)
 const columnDialogVisible = ref(false)
 const articleTitle = ref('')
-const articleSummary = ref('')
 const articleBody = ref('')
 const articleColumnId = ref('')
 const editingArticleId = ref<string | null>(null)
 const articleDialogVisible = ref(false)
 const articleFilter = ref<'' | ArticleStatus>('')
-const section = ref<'columns' | 'articles'>('columns')
+const section = ref<'columns' | 'articles'>('articles')
 let articleLoadSeq = 0
+
+const pageTitle = computed(() => (section.value === 'columns' ? '栏目' : '文章'))
+const articleEmptyText = computed(() => {
+  if (articleFilter.value === 'draft') {
+    return '没有草稿'
+  }
+  if (articleFilter.value === 'published') {
+    return '没有已发布的文章'
+  }
+  return '还没有文章'
+})
 
 function onSelectSection(index: string): void {
   if (index !== 'columns' && index !== 'articles') {
@@ -439,6 +460,15 @@ function onSelectSection(index: string): void {
     resetArticleForm()
   }
   section.value = index
+  drawerOpen.value = false
+}
+
+function onCreate(): void {
+  if (section.value === 'columns') {
+    openCreateColumn()
+    return
+  }
+  openCreateArticle()
 }
 
 function beforeCloseDialog(done: (cancel?: boolean) => void): void {
@@ -460,12 +490,12 @@ function readToken(value: unknown): string | null {
   return typeof token === 'string' && token ? token : null
 }
 
-function readEmail(value: unknown): string | null {
+function readAccount(value: unknown): string | null {
   if (!value || typeof value !== 'object') {
     return null
   }
-  const email = (value as { email?: unknown }).email
-  return typeof email === 'string' && email ? email : null
+  const account = (value as { account?: unknown }).account
+  return typeof account === 'string' && account ? account : null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -478,10 +508,10 @@ function readColumns(value: unknown): Column[] | null {
   }
   const next: Column[] = []
   for (const item of value) {
-    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.sort !== 'number') {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string') {
       return null
     }
-    next.push({ id: item.id, name: item.name, sort: item.sort })
+    next.push({ id: item.id, name: item.name })
   }
   return next
 }
@@ -496,22 +526,18 @@ function readArticles(value: unknown): Article[] | null {
       !isRecord(item) ||
       typeof item.id !== 'string' ||
       typeof item.title !== 'string' ||
-      typeof item.summary !== 'string' ||
       typeof item.body !== 'string' ||
       typeof item.columnId !== 'string' ||
-      (item.status !== 'draft' && item.status !== 'published') ||
-      !(item.publishedAt === null || typeof item.publishedAt === 'string')
+      (item.status !== 'draft' && item.status !== 'published')
     ) {
       return null
     }
     next.push({
       id: item.id,
       title: item.title,
-      summary: item.summary,
       body: item.body,
       columnId: item.columnId,
       status: item.status,
-      publishedAt: item.publishedAt,
     })
   }
   return next
@@ -523,12 +549,16 @@ function failureText(failure: RequestFailure): string {
 
 function clearSession(): void {
   localStorage.removeItem(tokenStorageKey)
-  currentEmail.value = ''
+  currentAccount.value = ''
   columns.value = []
   articles.value = []
-  section.value = 'columns'
+  section.value = 'articles'
+  articleFilter.value = ''
+  drawerOpen.value = false
   columnDialogVisible.value = false
   articleDialogVisible.value = false
+  columnMessage.value = ''
+  articleMessage.value = ''
   resetColumnForm()
   resetArticleForm()
 }
@@ -582,6 +612,7 @@ async function loadColumns(): Promise<void> {
     return
   }
   columns.value = parsed
+  columnMessage.value = ''
 }
 
 async function loadArticles(): Promise<void> {
@@ -605,6 +636,7 @@ async function loadArticles(): Promise<void> {
     return
   }
   articles.value = parsed
+  articleMessage.value = ''
 }
 
 async function loadWorkspace(): Promise<void> {
@@ -615,14 +647,12 @@ async function loadWorkspace(): Promise<void> {
 function resetColumnForm(): void {
   editingColumnId.value = null
   columnName.value = ''
-  columnSort.value = 0
   columnFormMessage.value = ''
 }
 
 function resetArticleForm(): void {
   editingArticleId.value = null
   articleTitle.value = ''
-  articleSummary.value = ''
   articleBody.value = ''
   articleColumnId.value = ''
   articleFormMessage.value = ''
@@ -663,22 +693,23 @@ function openCreateColumn(): void {
 
 function openCreateArticle(): void {
   resetArticleForm()
+  if (columns.value.length === 0) {
+    articleFormMessage.value = '请先新建栏目'
+  }
   articleDialogVisible.value = true
 }
 
 function isColumn(value: Record<PropertyKey, unknown>): value is Column {
-  return typeof value.id === 'string' && typeof value.name === 'string' && typeof value.sort === 'number'
+  return typeof value.id === 'string' && typeof value.name === 'string'
 }
 
 function isArticle(value: Record<PropertyKey, unknown>): value is Article {
   return (
     typeof value.id === 'string' &&
     typeof value.title === 'string' &&
-    typeof value.summary === 'string' &&
     typeof value.body === 'string' &&
     typeof value.columnId === 'string' &&
-    (value.status === 'draft' || value.status === 'published') &&
-    (value.publishedAt === null || typeof value.publishedAt === 'string')
+    (value.status === 'draft' || value.status === 'published')
   )
 }
 
@@ -690,15 +721,16 @@ function statusLabel(status: ArticleStatus): string {
   return status === 'published' ? '已发布' : '草稿'
 }
 
-function formatPublishedAt(value: string | null): string {
-  if (!value) {
-    return '未发布'
+async function confirmDelete(message: string, title: string): Promise<boolean> {
+  try {
+    await ElMessageBox.confirm(message, title, {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+    return true
+  } catch {
+    return false
   }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  return date.toLocaleString()
 }
 
 async function onSaveColumn(): Promise<void> {
@@ -707,20 +739,14 @@ async function onSaveColumn(): Promise<void> {
   }
   contentPending.value = true
   columnFormMessage.value = ''
-  const name = columnName.value.trim()
-  if (!name) {
-    columnFormMessage.value = '栏目名称不能为空'
-    contentPending.value = false
-    return
-  }
-  if (typeof columnSort.value !== 'number' || !Number.isInteger(columnSort.value)) {
-    columnFormMessage.value = '排序必须是整数'
-    contentPending.value = false
-    return
-  }
-  const columnId = editingColumnId.value
   try {
-    const payload = { name, sort: columnSort.value }
+    const name = columnName.value.trim()
+    if (!name) {
+      columnFormMessage.value = '栏目名称不能为空'
+      return
+    }
+    const columnId = editingColumnId.value
+    const payload = { name }
     const response = columnId
       ? await adminRequest(`/admin/columns/${columnId}`, 'PATCH', payload)
       : await adminRequest('/admin/columns', 'POST', payload)
@@ -745,13 +771,16 @@ function openEditColumn(row: Record<PropertyKey, unknown>): void {
   }
   editingColumnId.value = row.id
   columnName.value = row.name
-  columnSort.value = row.sort
   columnFormMessage.value = ''
   columnDialogVisible.value = true
 }
 
 async function onDeleteColumn(row: Record<PropertyKey, unknown>): Promise<void> {
-  if (!isColumn(row)) {
+  if (!isColumn(row) || contentPending.value) {
+    return
+  }
+  const confirmed = await confirmDelete('确定删除这个栏目？', '删除栏目')
+  if (!confirmed || contentPending.value) {
     return
   }
   columnMessage.value = ''
@@ -788,23 +817,24 @@ async function onSaveArticle(): Promise<void> {
   }
   contentPending.value = true
   articleFormMessage.value = ''
-  const title = articleTitle.value.trim()
-  if (!title) {
-    articleFormMessage.value = '文章标题不能为空'
-    contentPending.value = false
-    return
-  }
-  if (!articleColumnId.value) {
-    articleFormMessage.value = '请选择栏目'
-    contentPending.value = false
-    return
-  }
-  const creating = editingArticleId.value === null
-  const articleId = editingArticleId.value
   try {
+    const title = articleTitle.value.trim()
+    if (!title) {
+      articleFormMessage.value = '文章标题不能为空'
+      return
+    }
+    if (columns.value.length === 0) {
+      articleFormMessage.value = '请先新建栏目'
+      return
+    }
+    if (!articleColumnId.value) {
+      articleFormMessage.value = '请选择栏目'
+      return
+    }
+    const creating = editingArticleId.value === null
+    const articleId = editingArticleId.value
     const payload = {
       title,
-      summary: articleSummary.value,
       body: articleBody.value,
       columnId: articleColumnId.value,
     }
@@ -835,7 +865,6 @@ function openEditArticle(row: Record<PropertyKey, unknown>): void {
   }
   editingArticleId.value = row.id
   articleTitle.value = row.title
-  articleSummary.value = row.summary
   articleBody.value = row.body
   articleColumnId.value = row.columnId
   articleFormMessage.value = ''
@@ -880,7 +909,11 @@ function onUnpublish(row: Record<PropertyKey, unknown>): void {
 }
 
 async function onDeleteArticle(row: Record<PropertyKey, unknown>): Promise<void> {
-  if (!isArticle(row)) {
+  if (!isArticle(row) || contentPending.value) {
+    return
+  }
+  const confirmed = await confirmDelete('确定删除这篇文章？', '删除文章')
+  if (!confirmed || contentPending.value) {
     return
   }
   articleMessage.value = ''
@@ -917,22 +950,25 @@ async function loadCurrentAdmin(stored: string): Promise<void> {
   })
   if (response.status === 401) {
     localStorage.removeItem(tokenStorageKey)
-    currentEmail.value = ''
+    currentAccount.value = ''
     return
   }
   if (!response.ok) {
     errorMessage.value = '无法连接接口'
     return
   }
-  const email = readEmail(await response.json())
-  if (!email) {
+  const account = readAccount(await response.json())
+  if (!account) {
     errorMessage.value = '无法连接接口'
     return
   }
-  currentEmail.value = email
+  currentAccount.value = account
 }
 
 async function onLogin(): Promise<void> {
+  if (pending.value) {
+    return
+  }
   errorMessage.value = ''
   if (!apiBase) {
     errorMessage.value = '未配置 API 地址'
@@ -943,10 +979,10 @@ async function onLogin(): Promise<void> {
     const response = await fetch(apiUrl('/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: emailInput.value, password: password.value }),
+      body: JSON.stringify({ account: accountInput.value, password: password.value }),
     })
-    if (response.status === 401) {
-      errorMessage.value = '邮箱或密码错误'
+    if (response.status === 401 || response.status === 400) {
+      errorMessage.value = '账号或密码不正确'
       return
     }
     if (!response.ok) {
@@ -960,8 +996,9 @@ async function onLogin(): Promise<void> {
     }
     localStorage.setItem(tokenStorageKey, token)
     password.value = ''
+    section.value = 'articles'
     await loadCurrentAdmin(token)
-    if (currentEmail.value) {
+    if (currentAccount.value) {
       await loadWorkspace()
     }
   } catch {
@@ -972,6 +1009,9 @@ async function onLogin(): Promise<void> {
 }
 
 async function onLogout(): Promise<void> {
+  if (pending.value) {
+    return
+  }
   errorMessage.value = ''
   const stored = localStorage.getItem(tokenStorageKey)
   pending.value = true
@@ -987,13 +1027,15 @@ async function onLogout(): Promise<void> {
       }
     }
     localStorage.removeItem(tokenStorageKey)
-    currentEmail.value = ''
+    currentAccount.value = ''
     password.value = ''
     columns.value = []
     articles.value = []
     columnMessage.value = ''
     articleMessage.value = ''
-    section.value = 'columns'
+    section.value = 'articles'
+    articleFilter.value = ''
+    drawerOpen.value = false
     columnDialogVisible.value = false
     articleDialogVisible.value = false
     resetColumnForm()
@@ -1012,7 +1054,8 @@ onMounted(() => {
   }
   void loadCurrentAdmin(stored)
     .then(async () => {
-      if (currentEmail.value) {
+      if (currentAccount.value) {
+        section.value = 'articles'
         await loadWorkspace()
       }
     })
@@ -1023,76 +1066,310 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.login {
-  max-width: 960px;
-  margin: 24px auto;
-  padding: 0 16px;
+.login-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #171717;
 }
 
-.admin-shell {
+.login-card {
+  box-sizing: border-box;
+  width: 400px;
+  padding: 32px 28px;
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+}
+
+.login-title {
+  margin: 0 0 8px;
+  color: #e5e5e5;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.login-note {
+  margin: 0 0 24px;
+  color: #a1a1a1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.login-form :deep(.el-form-item__label) {
+  color: #e5e5e5;
+}
+
+.login-form :deep(.el-form-item__content) {
+  display: block;
+}
+
+.login-submit {
+  width: 100%;
+}
+
+.form-error {
+  margin: 12px 0 0;
+  color: #f87171;
+}
+
+.shell {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: var(--el-bg-color);
+  background: #171717;
 }
 
-.admin-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--el-border-color);
+.sidebar {
+  box-sizing: border-box;
+  width: 220px;
+  flex: 0 0 220px;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1b1b;
+  border-right: 1px solid #262626;
 }
 
-.admin-brand {
+.brand {
+  padding: 20px 16px 12px;
+  color: #e5e5e5;
   font-size: 18px;
   font-weight: 600;
 }
 
-.admin-account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.admin-body {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.admin-main {
-  min-height: 0;
-  overflow: auto;
-}
-
-.admin-aside {
-  border-right: 1px solid var(--el-border-color);
-  background: var(--el-bg-color);
-  overflow: hidden;
-}
-
-.admin-menu {
+.side-menu {
   border-right: none;
-  min-height: 100%;
+  background: #1b1b1b;
 }
 
-.panel {
-  margin-top: 0;
+.side-menu :deep(.el-menu-item) {
+  color: #a1a1a1;
+  background: transparent;
 }
 
-.panel-heading {
+.side-menu :deep(.el-menu-item.is-active) {
+  color: #ffffff;
+  background: #262626;
+}
+
+.side-menu :deep(.el-menu-item:hover) {
+  color: #ffffff;
+  background: #262626;
+}
+
+.workspace {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #171717;
+}
+
+.topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 64px;
+  flex: 0 0 64px;
+  background: #1b1b1b;
+  border-bottom: 1px solid #262626;
 }
 
-.panel-heading h2 {
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0;
+  color: #e5e5e5;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.account-label {
+  max-width: 220px;
+  overflow: hidden;
+  color: #a1a1a1;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-button {
+  display: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  color: #e5e5e5;
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  padding: 0;
+  background: rgb(0 0 0 / 45%);
+  border: 0;
+}
+
+.content {
+  min-height: 0;
+  overflow: auto;
+  background: #171717;
+  color: #e5e5e5;
+}
+
+.panel {
   margin: 0;
 }
 
-.toolbar {
-  margin: 0 0 16px;
+.data-card {
+  overflow: hidden;
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+  --el-table-bg-color: #1c1c1c;
+  --el-table-tr-bg-color: #1c1c1c;
+  --el-table-header-bg-color: #1c1c1c;
+  --el-table-header-text-color: #a1a1a1;
+  --el-table-text-color: #e5e5e5;
+  --el-table-border-color: #262626;
+  --el-table-row-hover-bg-color: #262626;
+  --el-fill-color-blank: #1c1c1c;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.status-pill.is-published {
+  color: #10b981;
+  background: #163128;
+}
+
+.status-pill.is-draft {
+  color: #a1a1a1;
+  background: #262626;
+}
+
+@media (max-width: 1023px) {
+  .menu-button {
+    display: inline-flex;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+}
+
+@media (min-width: 1024px) {
+  .sidebar-backdrop {
+    display: none;
+  }
+}
+</style>
+
+<style>
+html:has(.admin-screen),
+html:has(.admin-screen) body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #171717;
+  color: #e5e5e5;
+}
+
+html:has(.admin-screen) {
+  --el-color-primary: #10b981;
+  --el-bg-color: #1c1c1c;
+  --el-bg-color-overlay: #1c1c1c;
+  --el-fill-color-blank: #171717;
+  --el-text-color-primary: #e5e5e5;
+  --el-text-color-regular: #e5e5e5;
+  --el-text-color-secondary: #a1a1a1;
+  --el-text-color-placeholder: #a1a1a1;
+  --el-border-color: #262626;
+  --el-border-color-light: #262626;
+  --el-border-color-lighter: #262626;
+  --el-border-color-hover: #262626;
+  --el-fill-color-light: #262626;
+  --el-mask-color: rgb(0 0 0 / 60%);
+  --el-dialog-bg-color: #1c1c1c;
+}
+
+html:has(.admin-screen) .el-button--primary {
+  --el-button-bg-color: #10b981;
+  --el-button-border-color: #10b981;
+  --el-button-text-color: #171717;
+  --el-button-hover-bg-color: #059669;
+  --el-button-hover-border-color: #059669;
+  --el-button-hover-text-color: #171717;
+  --el-button-active-bg-color: #059669;
+  --el-button-active-border-color: #059669;
+  --el-button-active-text-color: #171717;
+  --el-button-disabled-bg-color: #10b981;
+  --el-button-disabled-border-color: #10b981;
+  --el-button-disabled-text-color: #171717;
+}
+
+html:has(.admin-screen) .admin-dialog.el-dialog {
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+}
+
+html:has(.admin-screen) .admin-dialog .el-dialog__title,
+html:has(.admin-screen) .el-message-box__title,
+html:has(.admin-screen) .el-message-box__message {
+  color: #e5e5e5;
+}
+
+html:has(.admin-screen) .el-message-box {
+  background: #1c1c1c;
+  border: 1px solid #262626;
+  border-radius: 8px;
+}
+
+html:has(.admin-screen) .el-input__wrapper,
+html:has(.admin-screen) .el-textarea__inner,
+html:has(.admin-screen) .el-select__wrapper {
+  background: #171717;
+  box-shadow: 0 0 0 1px #262626 inset;
+}
+
+html:has(.admin-screen) .el-input__inner,
+html:has(.admin-screen) .el-textarea__inner {
+  color: #e5e5e5;
+}
+
+html:has(.admin-screen) .admin-dialog .el-select {
+  width: 100%;
 }
 </style>

@@ -18,8 +18,6 @@ import {
 } from './db.js'
 import { hashToken } from './token.js'
 
-const INT4_MIN = -2147483648
-const INT4_MAX = 2147483647
 const BIGINT_MAX = 9223372036854775807n
 
 type ErrorName = 'unauthorized' | 'bad request' | 'not found' | 'conflict' | 'unavailable'
@@ -75,30 +73,22 @@ function readRouteId(params: unknown): string | null {
   return readEntityId(params.id)
 }
 
-function readSort(value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < INT4_MIN || value > INT4_MAX) {
-    return null
-  }
-  return value
-}
-
-function readColumnWrite(body: unknown): { name: string; sort: number } | null {
+function readColumnWrite(body: unknown): { name: string } | null {
   if (!isRecord(body) || typeof body.name !== 'string') {
     return null
   }
   const name = body.name.trim()
-  const sort = readSort(body.sort)
-  if (!name || sort === null) {
+  if (!name) {
     return null
   }
-  return { name, sort }
+  return { name }
 }
 
-function readArticleWrite(payload: unknown): { title: string; summary: string; body: string; columnId: string } | null {
+function readArticleWrite(payload: unknown): { title: string; body: string; columnId: string } | null {
   if (
     !isRecord(payload) ||
+    Object.prototype.hasOwnProperty.call(payload, 'summary') ||
     typeof payload.title !== 'string' ||
-    typeof payload.summary !== 'string' ||
     typeof payload.body !== 'string'
   ) {
     return null
@@ -108,7 +98,7 @@ function readArticleWrite(payload: unknown): { title: string; summary: string; b
   if (!title || !columnId) {
     return null
   }
-  return { title, summary: payload.summary, body: payload.body, columnId }
+  return { title, body: payload.body, columnId }
 }
 
 function readStatusQuery(query: unknown): ArticleStatus | null | 'invalid' {
@@ -189,7 +179,7 @@ export function registerAdminContent(app: FastifyInstance, pool: Pool | null): v
       return fail(reply, 400, 'bad request')
     }
     reply.code(201)
-    return columnJson(await insertColumn(pool, input.name, input.sort))
+    return columnJson(await insertColumn(pool, input.name))
   })
 
   app.patch('/admin/columns/:id', async (request, reply) => {
@@ -205,7 +195,7 @@ export function registerAdminContent(app: FastifyInstance, pool: Pool | null): v
     if (!id || !input) {
       return fail(reply, id ? 400 : 404, id ? 'bad request' : 'not found')
     }
-    const row = await updateColumn(pool, id, input.name, input.sort)
+    const row = await updateColumn(pool, id, input.name)
     if (!row) {
       return fail(reply, 404, 'not found')
     }
@@ -263,7 +253,7 @@ export function registerAdminContent(app: FastifyInstance, pool: Pool | null): v
     if (!input) {
       return fail(reply, 400, 'bad request')
     }
-    const created = await insertArticle(pool, input.title, input.summary, input.body, input.columnId)
+    const created = await insertArticle(pool, input.title, input.body, input.columnId)
     if (created === 'missing_column') {
       return fail(reply, 400, 'bad request')
     }
@@ -287,7 +277,7 @@ export function registerAdminContent(app: FastifyInstance, pool: Pool | null): v
     if (!input) {
       return fail(reply, 400, 'bad request')
     }
-    const updated = await updateArticle(pool, id, input.title, input.summary, input.body, input.columnId)
+    const updated = await updateArticle(pool, id, input.title, input.body, input.columnId)
     if (updated === 'not_found') {
       return fail(reply, 404, 'not found')
     }

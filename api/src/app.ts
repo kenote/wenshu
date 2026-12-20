@@ -50,20 +50,20 @@ function readBearer(header: string | undefined): string | null {
   return parts[1]
 }
 
-function readCredentials(body: unknown): { email: string; password: string } | null {
+function readCredentials(body: unknown): { account: string; password: string } | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return null
   }
-  const record = body as { email?: unknown; password?: unknown }
-  if (typeof record.email !== 'string' || typeof record.password !== 'string') {
+  const record = body as { account?: unknown; password?: unknown }
+  if (typeof record.account !== 'string' || typeof record.password !== 'string') {
     return null
   }
-  const email = normalizeEmail(record.email)
+  const account = normalizeEmail(record.account)
   const password = record.password
-  if (!email || email.length > MAX_EMAIL_LENGTH || !password || password.length > MAX_PASSWORD_LENGTH) {
+  if (!account || account.length > MAX_EMAIL_LENGTH || !password || password.length > MAX_PASSWORD_LENGTH) {
     return null
   }
-  return { email, password }
+  return { account, password }
 }
 
 function browserApiKind(url: string): 'auth' | 'admin' | null {
@@ -137,7 +137,7 @@ export async function createApp(pool: Pool | null, options: CreateAppOptions = {
       return { error: 'bad request' }
     }
 
-    const admin = await findAdminByEmail(pool, credentials.email)
+    const admin = await findAdminByEmail(pool, credentials.account)
     const passwordMatches = admin
       ? await verifyPassword(credentials.password, admin.passwordHash)
       : await verifyPassword(credentials.password, await dummyHash())
@@ -170,12 +170,12 @@ export async function createApp(pool: Pool | null, options: CreateAppOptions = {
       return unauthorizedBody()
     }
 
-    const email = await findActiveSessionEmail(pool, hashToken(token))
-    if (!email) {
+    const account = await findActiveSessionEmail(pool, hashToken(token))
+    if (!account) {
       reply.code(401)
       return unauthorizedBody()
     }
-    return { email }
+    return { account }
   })
 
   return app

@@ -100,11 +100,11 @@ after(async () => {
 test('admin login and sessions', async (t) => {
   let sessionToken = ''
 
-  await t.test('login succeeds and stores only hashes', async () => {
+  await t.test('account login succeeds and stores only hashes', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: adminEmail, password: adminPassword },
+      payload: { account: adminEmail, password: adminPassword },
     })
     assert.equal(response.statusCode, 200)
     const body = response.json()
@@ -141,21 +141,28 @@ test('admin login and sessions', async (t) => {
     sessionToken = body.token
   })
 
-  await t.test('wrong password is rejected with the same body as a wrong email', async () => {
+  await t.test('wrong password is rejected with the same body as a missing account', async () => {
     const wrongPassword = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: adminEmail, password: 'not-the-password' },
+      payload: { account: adminEmail, password: 'not-the-password' },
     })
-    const wrongEmail = await app.inject({
+    const missingAccount = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: 'missing@example.com', password: adminPassword },
+      payload: { account: 'missing@example.com', password: adminPassword },
+    })
+    const notAnEmail = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      payload: { account: 'not-an-email', password: adminPassword },
     })
     assert.equal(wrongPassword.statusCode, 401)
-    assert.equal(wrongEmail.statusCode, 401)
+    assert.equal(missingAccount.statusCode, 401)
+    assert.equal(notAnEmail.statusCode, 401)
     assert.deepEqual(wrongPassword.json(), { error: 'unauthorized' })
-    assert.deepEqual(wrongPassword.json(), wrongEmail.json())
+    assert.deepEqual(wrongPassword.json(), missingAccount.json())
+    assert.deepEqual(wrongPassword.json(), notAnEmail.json())
 
     const sessions = await pool.query('SELECT count(*)::int AS count FROM sessions')
     assert.equal(sessions.rows[0].count, 1)
@@ -182,7 +189,7 @@ test('admin login and sessions', async (t) => {
       headers: { authorization: `Bearer ${sessionToken}` },
     })
     assert.equal(me.statusCode, 200)
-    assert.deepEqual(me.json(), { email: adminEmail })
+    assert.deepEqual(me.json(), { account: adminEmail })
 
     const logout = await app.inject({
       method: 'POST',
@@ -245,13 +252,13 @@ test('admin login and sessions', async (t) => {
     const oldPassword = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: adminEmail, password: adminPassword },
+      payload: { account: adminEmail, password: adminPassword },
     })
     assert.equal(oldPassword.statusCode, 200)
     const replacement = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: adminEmail, password: 'replacement-password' },
+      payload: { account: adminEmail, password: 'replacement-password' },
     })
     assert.equal(replacement.statusCode, 401)
   })
