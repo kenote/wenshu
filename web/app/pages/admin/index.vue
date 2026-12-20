@@ -89,7 +89,16 @@
           v-if="section === 'columns'"
           class="panel"
         >
-          <h2>栏目</h2>
+          <div class="panel-heading">
+            <h2>栏目</h2>
+            <el-button
+              type="primary"
+              :disabled="contentPending"
+              @click="openCreateColumn"
+            >
+              新建栏目
+            </el-button>
+          </div>
           <el-text
             v-if="columnMessage"
             type="danger"
@@ -97,40 +106,6 @@
           >
             {{ columnMessage }}
           </el-text>
-          <el-form
-            label-position="top"
-            @submit.prevent="onSaveColumn"
-          >
-            <el-form-item label="名称">
-              <el-input
-                v-model="columnName"
-                name="column-name"
-              />
-            </el-form-item>
-            <el-form-item label="排序">
-              <el-input-number
-                v-model="columnSort"
-                :step="1"
-                :step-strictly="true"
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button
-                type="primary"
-                native-type="submit"
-                :disabled="contentPending"
-              >
-                {{ editingColumnId ? '保存栏目' : '新建栏目' }}
-              </el-button>
-              <el-button
-                v-if="editingColumnId"
-                :disabled="contentPending"
-                @click="resetColumnForm"
-              >
-                取消
-              </el-button>
-            </el-form-item>
-          </el-form>
           <el-table
             :data="columns"
             empty-text="还没有栏目"
@@ -152,7 +127,7 @@
                 <el-button
                   size="small"
                   :disabled="contentPending"
-                  @click="onEditColumn(row)"
+                  @click="openEditColumn(row)"
                 >
                   编辑
                 </el-button>
@@ -167,13 +142,72 @@
               </template>
             </el-table-column>
           </el-table>
+          <el-dialog
+            v-model="columnDialogVisible"
+            :title="editingColumnId ? '编辑栏目' : '新建栏目'"
+            width="480px"
+            append-to-body
+            :before-close="beforeCloseDialog"
+            @closed="onColumnDialogClosed"
+          >
+            <el-text
+              v-if="columnFormMessage"
+              type="danger"
+              tag="p"
+            >
+              {{ columnFormMessage }}
+            </el-text>
+            <el-form
+              label-position="top"
+              @submit.prevent="onSaveColumn"
+            >
+              <el-form-item label="名称">
+                <el-input
+                  v-model="columnName"
+                  name="column-name"
+                />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number
+                  v-model="columnSort"
+                  :step="1"
+                  :step-strictly="true"
+                />
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button
+                :disabled="contentPending"
+                @click="closeColumnDialog"
+              >
+                取消
+              </el-button>
+              <el-button
+                type="primary"
+                :disabled="contentPending"
+                :loading="contentPending"
+                @click="onSaveColumn"
+              >
+                保存
+              </el-button>
+            </template>
+          </el-dialog>
         </section>
 
         <section
           v-else
           class="panel"
         >
-          <h2>文章</h2>
+          <div class="panel-heading">
+            <h2>文章</h2>
+            <el-button
+              type="primary"
+              :disabled="contentPending"
+              @click="openCreateArticle"
+            >
+              新建文章
+            </el-button>
+          </div>
           <div class="toolbar">
             <el-radio-group
               v-model="articleFilter"
@@ -197,60 +231,6 @@
           >
             {{ articleMessage }}
           </el-text>
-          <el-form
-            label-position="top"
-            @submit.prevent="onSaveArticle"
-          >
-            <el-form-item label="标题">
-              <el-input
-                v-model="articleTitle"
-                name="article-title"
-              />
-            </el-form-item>
-            <el-form-item label="摘要">
-              <el-input
-                v-model="articleSummary"
-                type="textarea"
-                :rows="3"
-              />
-            </el-form-item>
-            <el-form-item label="正文">
-              <el-input
-                v-model="articleBody"
-                type="textarea"
-                :rows="8"
-              />
-            </el-form-item>
-            <el-form-item label="栏目">
-              <el-select
-                v-model="articleColumnId"
-                placeholder="选择栏目"
-              >
-                <el-option
-                  v-for="column in columns"
-                  :key="column.id"
-                  :label="column.name"
-                  :value="column.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button
-                type="primary"
-                native-type="submit"
-                :disabled="contentPending"
-              >
-                {{ editingArticleId ? '保存文章' : '新建文章' }}
-              </el-button>
-              <el-button
-                v-if="editingArticleId"
-                :disabled="contentPending"
-                @click="resetArticleForm"
-              >
-                取消
-              </el-button>
-            </el-form-item>
-          </el-form>
           <el-table
             :data="articles"
             empty-text="还没有文章"
@@ -291,7 +271,7 @@
                 <el-button
                   size="small"
                   :disabled="contentPending"
-                  @click="onEditArticle(row)"
+                  @click="openEditArticle(row)"
                 >
                   编辑
                 </el-button>
@@ -320,6 +300,76 @@
               </template>
             </el-table-column>
           </el-table>
+          <el-dialog
+            v-model="articleDialogVisible"
+            :title="editingArticleId ? '编辑文章' : '新建文章'"
+            width="640px"
+            append-to-body
+            :before-close="beforeCloseDialog"
+            @closed="onArticleDialogClosed"
+          >
+            <el-text
+              v-if="articleFormMessage"
+              type="danger"
+              tag="p"
+            >
+              {{ articleFormMessage }}
+            </el-text>
+            <el-form
+              label-position="top"
+              @submit.prevent="onSaveArticle"
+            >
+              <el-form-item label="标题">
+                <el-input
+                  v-model="articleTitle"
+                  name="article-title"
+                />
+              </el-form-item>
+              <el-form-item label="摘要">
+                <el-input
+                  v-model="articleSummary"
+                  type="textarea"
+                  :rows="3"
+                />
+              </el-form-item>
+              <el-form-item label="正文">
+                <el-input
+                  v-model="articleBody"
+                  type="textarea"
+                  :rows="8"
+                />
+              </el-form-item>
+              <el-form-item label="栏目">
+                <el-select
+                  v-model="articleColumnId"
+                  placeholder="选择栏目"
+                >
+                  <el-option
+                    v-for="column in columns"
+                    :key="column.id"
+                    :label="column.name"
+                    :value="column.id"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button
+                :disabled="contentPending"
+                @click="closeArticleDialog"
+              >
+                取消
+              </el-button>
+              <el-button
+                type="primary"
+                :disabled="contentPending"
+                :loading="contentPending"
+                @click="onSaveArticle"
+              >
+                保存
+              </el-button>
+            </template>
+          </el-dialog>
         </section>
       </el-main>
     </el-container>
@@ -362,22 +412,40 @@ const columns = ref<Column[]>([])
 const articles = ref<Article[]>([])
 const columnMessage = ref('')
 const articleMessage = ref('')
+const columnFormMessage = ref('')
+const articleFormMessage = ref('')
 const columnName = ref('')
 const columnSort = ref<number | null | undefined>(0)
 const editingColumnId = ref<string | null>(null)
+const columnDialogVisible = ref(false)
 const articleTitle = ref('')
 const articleSummary = ref('')
 const articleBody = ref('')
 const articleColumnId = ref('')
 const editingArticleId = ref<string | null>(null)
+const articleDialogVisible = ref(false)
 const articleFilter = ref<'' | ArticleStatus>('')
 const section = ref<'columns' | 'articles'>('columns')
 let articleLoadSeq = 0
 
 function onSelectSection(index: string): void {
-  if (index === 'columns' || index === 'articles') {
-    section.value = index
+  if (index !== 'columns' && index !== 'articles') {
+    return
   }
+  if (index !== section.value) {
+    columnDialogVisible.value = false
+    articleDialogVisible.value = false
+    resetColumnForm()
+    resetArticleForm()
+  }
+  section.value = index
+}
+
+function beforeCloseDialog(done: (cancel?: boolean) => void): void {
+  if (contentPending.value) {
+    return
+  }
+  done()
 }
 
 function apiUrl(path: string): string {
@@ -459,6 +527,8 @@ function clearSession(): void {
   columns.value = []
   articles.value = []
   section.value = 'columns'
+  columnDialogVisible.value = false
+  articleDialogVisible.value = false
   resetColumnForm()
   resetArticleForm()
 }
@@ -546,6 +616,7 @@ function resetColumnForm(): void {
   editingColumnId.value = null
   columnName.value = ''
   columnSort.value = 0
+  columnFormMessage.value = ''
 }
 
 function resetArticleForm(): void {
@@ -554,6 +625,45 @@ function resetArticleForm(): void {
   articleSummary.value = ''
   articleBody.value = ''
   articleColumnId.value = ''
+  articleFormMessage.value = ''
+}
+
+function closeColumnDialog(): void {
+  if (contentPending.value) {
+    return
+  }
+  columnDialogVisible.value = false
+}
+
+function closeArticleDialog(): void {
+  if (contentPending.value) {
+    return
+  }
+  articleDialogVisible.value = false
+}
+
+function onColumnDialogClosed(): void {
+  if (columnDialogVisible.value) {
+    return
+  }
+  resetColumnForm()
+}
+
+function onArticleDialogClosed(): void {
+  if (articleDialogVisible.value) {
+    return
+  }
+  resetArticleForm()
+}
+
+function openCreateColumn(): void {
+  resetColumnForm()
+  columnDialogVisible.value = true
+}
+
+function openCreateArticle(): void {
+  resetArticleForm()
+  articleDialogVisible.value = true
 }
 
 function isColumn(value: Record<PropertyKey, unknown>): value is Column {
@@ -592,45 +702,52 @@ function formatPublishedAt(value: string | null): string {
 }
 
 async function onSaveColumn(): Promise<void> {
-  columnMessage.value = ''
-  const name = columnName.value.trim()
-  if (!name) {
-    columnMessage.value = '栏目名称不能为空'
-    return
-  }
-  if (typeof columnSort.value !== 'number' || !Number.isInteger(columnSort.value)) {
-    columnMessage.value = '排序必须是整数'
+  if (contentPending.value) {
     return
   }
   contentPending.value = true
+  columnFormMessage.value = ''
+  const name = columnName.value.trim()
+  if (!name) {
+    columnFormMessage.value = '栏目名称不能为空'
+    contentPending.value = false
+    return
+  }
+  if (typeof columnSort.value !== 'number' || !Number.isInteger(columnSort.value)) {
+    columnFormMessage.value = '排序必须是整数'
+    contentPending.value = false
+    return
+  }
+  const columnId = editingColumnId.value
   try {
     const payload = { name, sort: columnSort.value }
-    const response = editingColumnId.value
-      ? await adminRequest(`/admin/columns/${editingColumnId.value}`, 'PATCH', payload)
+    const response = columnId
+      ? await adminRequest(`/admin/columns/${columnId}`, 'PATCH', payload)
       : await adminRequest('/admin/columns', 'POST', payload)
     if (typeof response === 'string') {
-      columnMessage.value = failureText(response)
+      columnFormMessage.value = failureText(response)
       return
     }
     if (!response.ok) {
-      columnMessage.value = '保存栏目失败'
+      columnFormMessage.value = '保存栏目失败'
       return
     }
-    resetColumnForm()
+    columnDialogVisible.value = false
     await loadColumns()
   } finally {
     contentPending.value = false
   }
 }
 
-function onEditColumn(row: Record<PropertyKey, unknown>): void {
+function openEditColumn(row: Record<PropertyKey, unknown>): void {
   if (!isColumn(row)) {
     return
   }
   editingColumnId.value = row.id
   columnName.value = row.name
   columnSort.value = row.sort
-  columnMessage.value = ''
+  columnFormMessage.value = ''
+  columnDialogVisible.value = true
 }
 
 async function onDeleteColumn(row: Record<PropertyKey, unknown>): Promise<void> {
@@ -657,7 +774,7 @@ async function onDeleteColumn(row: Record<PropertyKey, unknown>): Promise<void> 
       return
     }
     if (editingColumnId.value === row.id) {
-      resetColumnForm()
+      columnDialogVisible.value = false
     }
     await loadColumns()
   } finally {
@@ -666,19 +783,24 @@ async function onDeleteColumn(row: Record<PropertyKey, unknown>): Promise<void> 
 }
 
 async function onSaveArticle(): Promise<void> {
-  articleMessage.value = ''
+  if (contentPending.value) {
+    return
+  }
+  contentPending.value = true
+  articleFormMessage.value = ''
   const title = articleTitle.value.trim()
   if (!title) {
-    articleMessage.value = '文章标题不能为空'
+    articleFormMessage.value = '文章标题不能为空'
+    contentPending.value = false
     return
   }
   if (!articleColumnId.value) {
-    articleMessage.value = '请选择栏目'
+    articleFormMessage.value = '请选择栏目'
+    contentPending.value = false
     return
   }
   const creating = editingArticleId.value === null
   const articleId = editingArticleId.value
-  contentPending.value = true
   try {
     const payload = {
       title,
@@ -690,14 +812,14 @@ async function onSaveArticle(): Promise<void> {
       ? await adminRequest('/admin/articles', 'POST', payload)
       : await adminRequest(`/admin/articles/${articleId}`, 'PATCH', payload)
     if (typeof response === 'string') {
-      articleMessage.value = failureText(response)
+      articleFormMessage.value = failureText(response)
       return
     }
     if (!response.ok) {
-      articleMessage.value = '保存文章失败'
+      articleFormMessage.value = '保存文章失败'
       return
     }
-    resetArticleForm()
+    articleDialogVisible.value = false
     if (creating) {
       articleFilter.value = ''
     }
@@ -707,7 +829,7 @@ async function onSaveArticle(): Promise<void> {
   }
 }
 
-function onEditArticle(row: Record<PropertyKey, unknown>): void {
+function openEditArticle(row: Record<PropertyKey, unknown>): void {
   if (!isArticle(row)) {
     return
   }
@@ -716,7 +838,8 @@ function onEditArticle(row: Record<PropertyKey, unknown>): void {
   articleSummary.value = row.summary
   articleBody.value = row.body
   articleColumnId.value = row.columnId
-  articleMessage.value = ''
+  articleFormMessage.value = ''
+  articleDialogVisible.value = true
 }
 
 async function changeArticleState(article: Article, action: 'publish' | 'unpublish'): Promise<void> {
@@ -734,7 +857,7 @@ async function changeArticleState(article: Article, action: 'publish' | 'unpubli
     }
     articleFilter.value = action === 'publish' ? 'published' : 'draft'
     if (editingArticleId.value === article.id) {
-      resetArticleForm()
+      articleDialogVisible.value = false
     }
     await loadArticles()
   } finally {
@@ -773,7 +896,7 @@ async function onDeleteArticle(row: Record<PropertyKey, unknown>): Promise<void>
       return
     }
     if (editingArticleId.value === row.id) {
-      resetArticleForm()
+      articleDialogVisible.value = false
     }
     await loadArticles()
   } finally {
@@ -871,6 +994,8 @@ async function onLogout(): Promise<void> {
     columnMessage.value = ''
     articleMessage.value = ''
     section.value = 'columns'
+    columnDialogVisible.value = false
+    articleDialogVisible.value = false
     resetColumnForm()
     resetArticleForm()
   } catch {
@@ -953,6 +1078,18 @@ onMounted(() => {
 
 .panel {
   margin-top: 0;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.panel-heading h2 {
+  margin: 0;
 }
 
 .toolbar {
