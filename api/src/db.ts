@@ -234,10 +234,12 @@ export async function listColumns(pool: Pool): Promise<ColumnRow[]> {
   return result.rows
 }
 
-export async function insertColumn(pool: Pool, name: string, sort: number): Promise<ColumnRow> {
+const DEFAULT_COLUMN_SORT = 0
+
+export async function insertColumn(pool: Pool, name: string): Promise<ColumnRow> {
   const result = await pool.query<ColumnRow>(
     'INSERT INTO columns (name, sort) VALUES ($1, $2) RETURNING id::text AS id, name, sort',
-    [name, sort],
+    [name, DEFAULT_COLUMN_SORT],
   )
   const row = result.rows[0]
   if (!row) {
@@ -246,10 +248,10 @@ export async function insertColumn(pool: Pool, name: string, sort: number): Prom
   return row
 }
 
-export async function updateColumn(pool: Pool, id: string, name: string, sort: number): Promise<ColumnRow | null> {
+export async function updateColumn(pool: Pool, id: string, name: string): Promise<ColumnRow | null> {
   const result = await pool.query<ColumnRow>(
-    'UPDATE columns SET name = $2, sort = $3 WHERE id = $1::bigint RETURNING id::text AS id, name, sort',
-    [id, name, sort],
+    'UPDATE columns SET name = $2 WHERE id = $1::bigint RETURNING id::text AS id, name, sort',
+    [id, name],
   )
   return result.rows[0] ?? null
 }
@@ -296,16 +298,15 @@ export async function listArticles(pool: Pool, status: ArticleStatus | null): Pr
 export async function insertArticle(
   pool: Pool,
   title: string,
-  summary: string,
   body: string,
   columnId: string,
 ): Promise<ArticleRow | 'missing_column'> {
   try {
     const result = await pool.query<ArticleSqlRow>(
       `INSERT INTO articles (title, summary, body, column_id, status, published_at)
-       VALUES ($1, $2, $3, $4::bigint, 'draft', NULL)
+       VALUES ($1, '', $2, $3::bigint, 'draft', NULL)
        RETURNING ${ARTICLE_SELECT}`,
-      [title, summary, body, columnId],
+      [title, body, columnId],
     )
     const row = result.rows[0]
     if (!row) {
@@ -324,17 +325,16 @@ export async function updateArticle(
   pool: Pool,
   id: string,
   title: string,
-  summary: string,
   body: string,
   columnId: string,
 ): Promise<ArticleRow | 'not_found' | 'missing_column'> {
   try {
     const result = await pool.query<ArticleSqlRow>(
       `UPDATE articles
-       SET title = $2, summary = $3, body = $4, column_id = $5::bigint
+       SET title = $2, body = $3, column_id = $4::bigint
        WHERE id = $1::bigint
        RETURNING ${ARTICLE_SELECT}`,
-      [id, title, summary, body, columnId],
+      [id, title, body, columnId],
     )
     const row = result.rows[0]
     return row ? mapArticle(row) : 'not_found'
