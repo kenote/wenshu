@@ -1,46 +1,50 @@
 <template>
   <main>
     <h1>文枢后台</h1>
-    <form
+    <el-form
       v-if="!currentEmail"
+      label-position="top"
       @submit.prevent="onLogin"
     >
-      <label>
-        邮箱
-        <input
+      <el-form-item label="邮箱">
+        <el-input
           v-model="emailInput"
           type="email"
           name="email"
           autocomplete="username"
           required
-        >
-      </label>
-      <label>
-        密码
-        <input
+        />
+      </el-form-item>
+      <el-form-item label="密码">
+        <el-input
           v-model="password"
           type="password"
           name="password"
           autocomplete="current-password"
           required
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-button
+          type="primary"
+          native-type="submit"
+          :disabled="pending"
+          :loading="pending"
         >
-      </label>
-      <button
-        type="submit"
-        :disabled="pending"
-      >
-        登录
-      </button>
-    </form>
+          登录
+        </el-button>
+      </el-form-item>
+    </el-form>
     <section v-else>
-      <p>{{ currentEmail }}</p>
-      <button
-        type="button"
+      <el-text tag="p">
+        {{ currentEmail }}
+      </el-text>
+      <el-button
         :disabled="pending"
         @click="onLogout"
       >
         退出
-      </button>
+      </el-button>
     </section>
     <p v-if="errorMessage">
       {{ errorMessage }}
