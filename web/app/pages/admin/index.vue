@@ -45,6 +45,237 @@
       >
         退出
       </el-button>
+
+      <section class="panel">
+        <h2>栏目</h2>
+        <el-text
+          v-if="columnMessage"
+          type="danger"
+          tag="p"
+        >
+          {{ columnMessage }}
+        </el-text>
+        <el-form
+          label-position="top"
+          @submit.prevent="onSaveColumn"
+        >
+          <el-form-item label="名称">
+            <el-input
+              v-model="columnName"
+              name="column-name"
+            />
+          </el-form-item>
+          <el-form-item label="排序">
+            <el-input-number
+              v-model="columnSort"
+              :step="1"
+              :step-strictly="true"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              native-type="submit"
+              :disabled="contentPending"
+            >
+              {{ editingColumnId ? '保存栏目' : '新建栏目' }}
+            </el-button>
+            <el-button
+              v-if="editingColumnId"
+              :disabled="contentPending"
+              @click="resetColumnForm"
+            >
+              取消
+            </el-button>
+          </el-form-item>
+        </el-form>
+        <el-table
+          :data="columns"
+          empty-text="还没有栏目"
+        >
+          <el-table-column
+            prop="name"
+            label="名称"
+          />
+          <el-table-column
+            prop="sort"
+            label="排序"
+            width="120"
+          />
+          <el-table-column
+            label="操作"
+            width="200"
+          >
+            <template #default="{ row }">
+              <el-button
+                size="small"
+                :disabled="contentPending"
+                @click="onEditColumn(row)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                size="small"
+                type="danger"
+                :disabled="contentPending"
+                @click="onDeleteColumn(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
+
+      <section class="panel">
+        <h2>文章</h2>
+        <div class="toolbar">
+          <el-radio-group
+            v-model="articleFilter"
+            @change="onArticleFilterChange"
+          >
+            <el-radio-button value="">
+              全部
+            </el-radio-button>
+            <el-radio-button value="draft">
+              草稿
+            </el-radio-button>
+            <el-radio-button value="published">
+              已发布
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+        <el-text
+          v-if="articleMessage"
+          type="danger"
+          tag="p"
+        >
+          {{ articleMessage }}
+        </el-text>
+        <el-form
+          label-position="top"
+          @submit.prevent="onSaveArticle"
+        >
+          <el-form-item label="标题">
+            <el-input
+              v-model="articleTitle"
+              name="article-title"
+            />
+          </el-form-item>
+          <el-form-item label="摘要">
+            <el-input
+              v-model="articleSummary"
+              type="textarea"
+              :rows="3"
+            />
+          </el-form-item>
+          <el-form-item label="正文">
+            <el-input
+              v-model="articleBody"
+              type="textarea"
+              :rows="8"
+            />
+          </el-form-item>
+          <el-form-item label="栏目">
+            <el-select
+              v-model="articleColumnId"
+              placeholder="选择栏目"
+            >
+              <el-option
+                v-for="column in columns"
+                :key="column.id"
+                :label="column.name"
+                :value="column.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button
+              type="primary"
+              native-type="submit"
+              :disabled="contentPending"
+            >
+              {{ editingArticleId ? '保存文章' : '新建文章' }}
+            </el-button>
+            <el-button
+              v-if="editingArticleId"
+              :disabled="contentPending"
+              @click="resetArticleForm"
+            >
+              取消
+            </el-button>
+          </el-form-item>
+        </el-form>
+        <el-table
+          :data="articles"
+          empty-text="还没有文章"
+        >
+          <el-table-column
+            prop="title"
+            label="标题"
+          />
+          <el-table-column
+            label="栏目"
+            width="160"
+          >
+            <template #default="{ row }">
+              {{ columnLabel(row.columnId) }}
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="状态"
+            width="100"
+          >
+            <template #default="{ row }">
+              {{ statusLabel(row.status) }}
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="发布时间"
+            width="200"
+          >
+            <template #default="{ row }">
+              {{ formatPublishedAt(row.publishedAt) }}
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="操作"
+            width="280"
+          >
+            <template #default="{ row }">
+              <el-button
+                size="small"
+                :disabled="contentPending"
+                @click="onEditArticle(row)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                size="small"
+                :disabled="contentPending || row.status === 'published'"
+                @click="onPublish(row)"
+              >
+                发布
+              </el-button>
+              <el-button
+                size="small"
+                :disabled="contentPending || row.status === 'draft'"
+                @click="onUnpublish(row)"
+              >
+                撤回
+              </el-button>
+              <el-button
+                size="small"
+                type="danger"
+                :disabled="contentPending"
+                @click="onDeleteArticle(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </section>
     </section>
     <p v-if="errorMessage">
       {{ errorMessage }}
@@ -62,6 +293,42 @@ const emailInput = ref('')
 const password = ref('')
 const errorMessage = ref('')
 const pending = ref(false)
+const contentPending = ref(false)
+
+type Column = {
+  id: string
+  name: string
+  sort: number
+}
+
+type ArticleStatus = 'draft' | 'published'
+
+type Article = {
+  id: string
+  title: string
+  summary: string
+  body: string
+  columnId: string
+  status: ArticleStatus
+  publishedAt: string | null
+}
+
+type RequestFailure = 'unauthorized' | 'network'
+
+const columns = ref<Column[]>([])
+const articles = ref<Article[]>([])
+const columnMessage = ref('')
+const articleMessage = ref('')
+const columnName = ref('')
+const columnSort = ref<number | null | undefined>(0)
+const editingColumnId = ref<string | null>(null)
+const articleTitle = ref('')
+const articleSummary = ref('')
+const articleBody = ref('')
+const articleColumnId = ref('')
+const editingArticleId = ref<string | null>(null)
+const articleFilter = ref<'' | ArticleStatus>('')
+let articleLoadSeq = 0
 
 function apiUrl(path: string): string {
   return `${apiBase.replace(/\/$/, '')}${path}`
@@ -81,6 +348,393 @@ function readEmail(value: unknown): string | null {
   }
   const email = (value as { email?: unknown }).email
   return typeof email === 'string' && email ? email : null
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readColumns(value: unknown): Column[] | null {
+  if (!Array.isArray(value)) {
+    return null
+  }
+  const next: Column[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.sort !== 'number') {
+      return null
+    }
+    next.push({ id: item.id, name: item.name, sort: item.sort })
+  }
+  return next
+}
+
+function readArticles(value: unknown): Article[] | null {
+  if (!Array.isArray(value)) {
+    return null
+  }
+  const next: Article[] = []
+  for (const item of value) {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== 'string' ||
+      typeof item.title !== 'string' ||
+      typeof item.summary !== 'string' ||
+      typeof item.body !== 'string' ||
+      typeof item.columnId !== 'string' ||
+      (item.status !== 'draft' && item.status !== 'published') ||
+      !(item.publishedAt === null || typeof item.publishedAt === 'string')
+    ) {
+      return null
+    }
+    next.push({
+      id: item.id,
+      title: item.title,
+      summary: item.summary,
+      body: item.body,
+      columnId: item.columnId,
+      status: item.status,
+      publishedAt: item.publishedAt,
+    })
+  }
+  return next
+}
+
+function failureText(failure: RequestFailure): string {
+  return failure === 'network' ? '无法连接接口' : '登录已失效'
+}
+
+function clearSession(): void {
+  localStorage.removeItem(tokenStorageKey)
+  currentEmail.value = ''
+  columns.value = []
+  articles.value = []
+  resetColumnForm()
+  resetArticleForm()
+}
+
+async function adminRequest(path: string, method: string, body?: unknown): Promise<Response | RequestFailure> {
+  const stored = localStorage.getItem(tokenStorageKey)
+  if (!stored) {
+    clearSession()
+    return 'unauthorized'
+  }
+  try {
+    const response = await fetch(apiUrl(path), {
+      method,
+      headers: {
+        Authorization: `Bearer ${stored}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (response.status === 401) {
+      clearSession()
+      return 'unauthorized'
+    }
+    return response
+  } catch {
+    return 'network'
+  }
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+async function loadColumns(): Promise<void> {
+  const response = await adminRequest('/admin/columns', 'GET')
+  if (typeof response === 'string') {
+    columnMessage.value = failureText(response)
+    return
+  }
+  if (!response.ok) {
+    columnMessage.value = '无法读取栏目'
+    return
+  }
+  const parsed = readColumns(await readJson(response))
+  if (!parsed) {
+    columnMessage.value = '无法读取栏目'
+    return
+  }
+  columns.value = parsed
+}
+
+async function loadArticles(): Promise<void> {
+  const seq = ++articleLoadSeq
+  const query = articleFilter.value ? `?status=${articleFilter.value}` : ''
+  const response = await adminRequest(`/admin/articles${query}`, 'GET')
+  if (seq !== articleLoadSeq) {
+    return
+  }
+  if (typeof response === 'string') {
+    articleMessage.value = failureText(response)
+    return
+  }
+  if (!response.ok) {
+    articleMessage.value = '无法读取文章'
+    return
+  }
+  const parsed = readArticles(await readJson(response))
+  if (!parsed) {
+    articleMessage.value = '无法读取文章'
+    return
+  }
+  articles.value = parsed
+}
+
+async function loadWorkspace(): Promise<void> {
+  await loadColumns()
+  await loadArticles()
+}
+
+function resetColumnForm(): void {
+  editingColumnId.value = null
+  columnName.value = ''
+  columnSort.value = 0
+}
+
+function resetArticleForm(): void {
+  editingArticleId.value = null
+  articleTitle.value = ''
+  articleSummary.value = ''
+  articleBody.value = ''
+  articleColumnId.value = ''
+}
+
+function isColumn(value: Record<PropertyKey, unknown>): value is Column {
+  return typeof value.id === 'string' && typeof value.name === 'string' && typeof value.sort === 'number'
+}
+
+function isArticle(value: Record<PropertyKey, unknown>): value is Article {
+  return (
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.summary === 'string' &&
+    typeof value.body === 'string' &&
+    typeof value.columnId === 'string' &&
+    (value.status === 'draft' || value.status === 'published') &&
+    (value.publishedAt === null || typeof value.publishedAt === 'string')
+  )
+}
+
+function columnLabel(columnId: string): string {
+  return columns.value.find((column) => column.id === columnId)?.name ?? '未知栏目'
+}
+
+function statusLabel(status: ArticleStatus): string {
+  return status === 'published' ? '已发布' : '草稿'
+}
+
+function formatPublishedAt(value: string | null): string {
+  if (!value) {
+    return '未发布'
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return date.toLocaleString()
+}
+
+async function onSaveColumn(): Promise<void> {
+  columnMessage.value = ''
+  const name = columnName.value.trim()
+  if (!name) {
+    columnMessage.value = '栏目名称不能为空'
+    return
+  }
+  if (typeof columnSort.value !== 'number' || !Number.isInteger(columnSort.value)) {
+    columnMessage.value = '排序必须是整数'
+    return
+  }
+  contentPending.value = true
+  try {
+    const payload = { name, sort: columnSort.value }
+    const response = editingColumnId.value
+      ? await adminRequest(`/admin/columns/${editingColumnId.value}`, 'PATCH', payload)
+      : await adminRequest('/admin/columns', 'POST', payload)
+    if (typeof response === 'string') {
+      columnMessage.value = failureText(response)
+      return
+    }
+    if (!response.ok) {
+      columnMessage.value = '保存栏目失败'
+      return
+    }
+    resetColumnForm()
+    await loadColumns()
+  } finally {
+    contentPending.value = false
+  }
+}
+
+function onEditColumn(row: Record<PropertyKey, unknown>): void {
+  if (!isColumn(row)) {
+    return
+  }
+  editingColumnId.value = row.id
+  columnName.value = row.name
+  columnSort.value = row.sort
+  columnMessage.value = ''
+}
+
+async function onDeleteColumn(row: Record<PropertyKey, unknown>): Promise<void> {
+  if (!isColumn(row)) {
+    return
+  }
+  columnMessage.value = ''
+  contentPending.value = true
+  try {
+    const response = await adminRequest(`/admin/columns/${row.id}`, 'DELETE')
+    if (typeof response === 'string') {
+      columnMessage.value = failureText(response)
+      return
+    }
+    if (response.status === 409) {
+      columnMessage.value = '该栏目下还有文章，不能删除'
+      articleFilter.value = ''
+      await loadColumns()
+      await loadArticles()
+      return
+    }
+    if (!response.ok) {
+      columnMessage.value = '删除栏目失败'
+      return
+    }
+    if (editingColumnId.value === row.id) {
+      resetColumnForm()
+    }
+    await loadColumns()
+  } finally {
+    contentPending.value = false
+  }
+}
+
+async function onSaveArticle(): Promise<void> {
+  articleMessage.value = ''
+  const title = articleTitle.value.trim()
+  if (!title) {
+    articleMessage.value = '文章标题不能为空'
+    return
+  }
+  if (!articleColumnId.value) {
+    articleMessage.value = '请选择栏目'
+    return
+  }
+  const creating = editingArticleId.value === null
+  const articleId = editingArticleId.value
+  contentPending.value = true
+  try {
+    const payload = {
+      title,
+      summary: articleSummary.value,
+      body: articleBody.value,
+      columnId: articleColumnId.value,
+    }
+    const response = creating
+      ? await adminRequest('/admin/articles', 'POST', payload)
+      : await adminRequest(`/admin/articles/${articleId}`, 'PATCH', payload)
+    if (typeof response === 'string') {
+      articleMessage.value = failureText(response)
+      return
+    }
+    if (!response.ok) {
+      articleMessage.value = '保存文章失败'
+      return
+    }
+    resetArticleForm()
+    if (creating) {
+      articleFilter.value = ''
+    }
+    await loadArticles()
+  } finally {
+    contentPending.value = false
+  }
+}
+
+function onEditArticle(row: Record<PropertyKey, unknown>): void {
+  if (!isArticle(row)) {
+    return
+  }
+  editingArticleId.value = row.id
+  articleTitle.value = row.title
+  articleSummary.value = row.summary
+  articleBody.value = row.body
+  articleColumnId.value = row.columnId
+  articleMessage.value = ''
+}
+
+async function changeArticleState(article: Article, action: 'publish' | 'unpublish'): Promise<void> {
+  articleMessage.value = ''
+  contentPending.value = true
+  try {
+    const response = await adminRequest(`/admin/articles/${article.id}/${action}`, 'POST')
+    if (typeof response === 'string') {
+      articleMessage.value = failureText(response)
+      return
+    }
+    if (!response.ok) {
+      articleMessage.value = action === 'publish' ? '发布失败' : '撤回失败'
+      return
+    }
+    articleFilter.value = action === 'publish' ? 'published' : 'draft'
+    if (editingArticleId.value === article.id) {
+      resetArticleForm()
+    }
+    await loadArticles()
+  } finally {
+    contentPending.value = false
+  }
+}
+
+function onPublish(row: Record<PropertyKey, unknown>): void {
+  if (!isArticle(row)) {
+    return
+  }
+  void changeArticleState(row, 'publish')
+}
+
+function onUnpublish(row: Record<PropertyKey, unknown>): void {
+  if (!isArticle(row)) {
+    return
+  }
+  void changeArticleState(row, 'unpublish')
+}
+
+async function onDeleteArticle(row: Record<PropertyKey, unknown>): Promise<void> {
+  if (!isArticle(row)) {
+    return
+  }
+  articleMessage.value = ''
+  contentPending.value = true
+  try {
+    const response = await adminRequest(`/admin/articles/${row.id}`, 'DELETE')
+    if (typeof response === 'string') {
+      articleMessage.value = failureText(response)
+      return
+    }
+    if (!response.ok) {
+      articleMessage.value = '删除文章失败'
+      return
+    }
+    if (editingArticleId.value === row.id) {
+      resetArticleForm()
+    }
+    await loadArticles()
+  } finally {
+    contentPending.value = false
+  }
+}
+
+function onArticleFilterChange(value: string | number | boolean | undefined): void {
+  if (value === '' || value === 'draft' || value === 'published') {
+    articleFilter.value = value
+  }
+  void loadArticles()
 }
 
 async function loadCurrentAdmin(stored: string): Promise<void> {
@@ -133,6 +787,9 @@ async function onLogin(): Promise<void> {
     localStorage.setItem(tokenStorageKey, token)
     password.value = ''
     await loadCurrentAdmin(token)
+    if (currentEmail.value) {
+      await loadWorkspace()
+    }
   } catch {
     errorMessage.value = '无法连接接口'
   } finally {
@@ -158,6 +815,12 @@ async function onLogout(): Promise<void> {
     localStorage.removeItem(tokenStorageKey)
     currentEmail.value = ''
     password.value = ''
+    columns.value = []
+    articles.value = []
+    columnMessage.value = ''
+    articleMessage.value = ''
+    resetColumnForm()
+    resetArticleForm()
   } catch {
     errorMessage.value = '无法连接接口'
   } finally {
@@ -170,8 +833,30 @@ onMounted(() => {
   if (!stored || !apiBase) {
     return
   }
-  void loadCurrentAdmin(stored).catch(() => {
-    errorMessage.value = '无法连接接口'
-  })
+  void loadCurrentAdmin(stored)
+    .then(async () => {
+      if (currentEmail.value) {
+        await loadWorkspace()
+      }
+    })
+    .catch(() => {
+      errorMessage.value = '无法连接接口'
+    })
 })
 </script>
+
+<style scoped>
+main {
+  max-width: 960px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.panel {
+  margin-top: 32px;
+}
+
+.toolbar {
+  margin: 16px 0;
+}
+</style>
