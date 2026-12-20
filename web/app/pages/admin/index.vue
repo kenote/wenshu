@@ -1,8 +1,10 @@
 <template>
-  <main>
+  <main
+    v-if="!currentEmail"
+    class="login"
+  >
     <h1>文枢后台</h1>
     <el-form
-      v-if="!currentEmail"
       label-position="top"
       @submit.prevent="onLogin"
     >
@@ -35,252 +37,293 @@
         </el-button>
       </el-form-item>
     </el-form>
-    <section v-else>
-      <el-text tag="p">
-        {{ currentEmail }}
-      </el-text>
-      <el-button
-        :disabled="pending"
-        @click="onLogout"
-      >
-        退出
-      </el-button>
-
-      <section class="panel">
-        <h2>栏目</h2>
-        <el-text
-          v-if="columnMessage"
-          type="danger"
-          tag="p"
-        >
-          {{ columnMessage }}
-        </el-text>
-        <el-form
-          label-position="top"
-          @submit.prevent="onSaveColumn"
-        >
-          <el-form-item label="名称">
-            <el-input
-              v-model="columnName"
-              name="column-name"
-            />
-          </el-form-item>
-          <el-form-item label="排序">
-            <el-input-number
-              v-model="columnSort"
-              :step="1"
-              :step-strictly="true"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              type="primary"
-              native-type="submit"
-              :disabled="contentPending"
-            >
-              {{ editingColumnId ? '保存栏目' : '新建栏目' }}
-            </el-button>
-            <el-button
-              v-if="editingColumnId"
-              :disabled="contentPending"
-              @click="resetColumnForm"
-            >
-              取消
-            </el-button>
-          </el-form-item>
-        </el-form>
-        <el-table
-          :data="columns"
-          empty-text="还没有栏目"
-        >
-          <el-table-column
-            prop="name"
-            label="名称"
-          />
-          <el-table-column
-            prop="sort"
-            label="排序"
-            width="120"
-          />
-          <el-table-column
-            label="操作"
-            width="200"
-          >
-            <template #default="{ row }">
-              <el-button
-                size="small"
-                :disabled="contentPending"
-                @click="onEditColumn(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                size="small"
-                type="danger"
-                :disabled="contentPending"
-                @click="onDeleteColumn(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </section>
-
-      <section class="panel">
-        <h2>文章</h2>
-        <div class="toolbar">
-          <el-radio-group
-            v-model="articleFilter"
-            @change="onArticleFilterChange"
-          >
-            <el-radio-button value="">
-              全部
-            </el-radio-button>
-            <el-radio-button value="draft">
-              草稿
-            </el-radio-button>
-            <el-radio-button value="published">
-              已发布
-            </el-radio-button>
-          </el-radio-group>
-        </div>
-        <el-text
-          v-if="articleMessage"
-          type="danger"
-          tag="p"
-        >
-          {{ articleMessage }}
-        </el-text>
-        <el-form
-          label-position="top"
-          @submit.prevent="onSaveArticle"
-        >
-          <el-form-item label="标题">
-            <el-input
-              v-model="articleTitle"
-              name="article-title"
-            />
-          </el-form-item>
-          <el-form-item label="摘要">
-            <el-input
-              v-model="articleSummary"
-              type="textarea"
-              :rows="3"
-            />
-          </el-form-item>
-          <el-form-item label="正文">
-            <el-input
-              v-model="articleBody"
-              type="textarea"
-              :rows="8"
-            />
-          </el-form-item>
-          <el-form-item label="栏目">
-            <el-select
-              v-model="articleColumnId"
-              placeholder="选择栏目"
-            >
-              <el-option
-                v-for="column in columns"
-                :key="column.id"
-                :label="column.name"
-                :value="column.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              type="primary"
-              native-type="submit"
-              :disabled="contentPending"
-            >
-              {{ editingArticleId ? '保存文章' : '新建文章' }}
-            </el-button>
-            <el-button
-              v-if="editingArticleId"
-              :disabled="contentPending"
-              @click="resetArticleForm"
-            >
-              取消
-            </el-button>
-          </el-form-item>
-        </el-form>
-        <el-table
-          :data="articles"
-          empty-text="还没有文章"
-        >
-          <el-table-column
-            prop="title"
-            label="标题"
-          />
-          <el-table-column
-            label="栏目"
-            width="160"
-          >
-            <template #default="{ row }">
-              {{ columnLabel(row.columnId) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="状态"
-            width="100"
-          >
-            <template #default="{ row }">
-              {{ statusLabel(row.status) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="发布时间"
-            width="200"
-          >
-            <template #default="{ row }">
-              {{ formatPublishedAt(row.publishedAt) }}
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="操作"
-            width="280"
-          >
-            <template #default="{ row }">
-              <el-button
-                size="small"
-                :disabled="contentPending"
-                @click="onEditArticle(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                size="small"
-                :disabled="contentPending || row.status === 'published'"
-                @click="onPublish(row)"
-              >
-                发布
-              </el-button>
-              <el-button
-                size="small"
-                :disabled="contentPending || row.status === 'draft'"
-                @click="onUnpublish(row)"
-              >
-                撤回
-              </el-button>
-              <el-button
-                size="small"
-                type="danger"
-                :disabled="contentPending"
-                @click="onDeleteArticle(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </section>
-    </section>
     <p v-if="errorMessage">
       {{ errorMessage }}
     </p>
   </main>
+  <el-container
+    v-else
+    class="admin-shell"
+    direction="vertical"
+  >
+    <el-header
+      class="admin-header"
+      height="60px"
+    >
+      <span class="admin-brand">文枢</span>
+      <div class="admin-account">
+        <el-text tag="span">
+          {{ currentEmail }}
+        </el-text>
+        <el-button
+          :disabled="pending"
+          @click="onLogout"
+        >
+          退出
+        </el-button>
+      </div>
+    </el-header>
+    <el-container class="admin-body">
+      <el-aside
+        class="admin-aside"
+        width="200px"
+      >
+        <el-menu
+          class="admin-menu"
+          :default-active="section"
+          @select="onSelectSection"
+        >
+          <el-menu-item index="columns">
+            栏目
+          </el-menu-item>
+          <el-menu-item index="articles">
+            文章
+          </el-menu-item>
+        </el-menu>
+      </el-aside>
+      <el-main>
+        <p v-if="errorMessage">
+          {{ errorMessage }}
+        </p>
+        <section
+          v-if="section === 'columns'"
+          class="panel"
+        >
+          <h2>栏目</h2>
+          <el-text
+            v-if="columnMessage"
+            type="danger"
+            tag="p"
+          >
+            {{ columnMessage }}
+          </el-text>
+          <el-form
+            label-position="top"
+            @submit.prevent="onSaveColumn"
+          >
+            <el-form-item label="名称">
+              <el-input
+                v-model="columnName"
+                name="column-name"
+              />
+            </el-form-item>
+            <el-form-item label="排序">
+              <el-input-number
+                v-model="columnSort"
+                :step="1"
+                :step-strictly="true"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button
+                type="primary"
+                native-type="submit"
+                :disabled="contentPending"
+              >
+                {{ editingColumnId ? '保存栏目' : '新建栏目' }}
+              </el-button>
+              <el-button
+                v-if="editingColumnId"
+                :disabled="contentPending"
+                @click="resetColumnForm"
+              >
+                取消
+              </el-button>
+            </el-form-item>
+          </el-form>
+          <el-table
+            :data="columns"
+            empty-text="还没有栏目"
+          >
+            <el-table-column
+              prop="name"
+              label="名称"
+            />
+            <el-table-column
+              prop="sort"
+              label="排序"
+              width="120"
+            />
+            <el-table-column
+              label="操作"
+              width="200"
+            >
+              <template #default="{ row }">
+                <el-button
+                  size="small"
+                  :disabled="contentPending"
+                  @click="onEditColumn(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  size="small"
+                  type="danger"
+                  :disabled="contentPending"
+                  @click="onDeleteColumn(row)"
+                >
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+
+        <section
+          v-else
+          class="panel"
+        >
+          <h2>文章</h2>
+          <div class="toolbar">
+            <el-radio-group
+              v-model="articleFilter"
+              @change="onArticleFilterChange"
+            >
+              <el-radio-button value="">
+                全部
+              </el-radio-button>
+              <el-radio-button value="draft">
+                草稿
+              </el-radio-button>
+              <el-radio-button value="published">
+                已发布
+              </el-radio-button>
+            </el-radio-group>
+          </div>
+          <el-text
+            v-if="articleMessage"
+            type="danger"
+            tag="p"
+          >
+            {{ articleMessage }}
+          </el-text>
+          <el-form
+            label-position="top"
+            @submit.prevent="onSaveArticle"
+          >
+            <el-form-item label="标题">
+              <el-input
+                v-model="articleTitle"
+                name="article-title"
+              />
+            </el-form-item>
+            <el-form-item label="摘要">
+              <el-input
+                v-model="articleSummary"
+                type="textarea"
+                :rows="3"
+              />
+            </el-form-item>
+            <el-form-item label="正文">
+              <el-input
+                v-model="articleBody"
+                type="textarea"
+                :rows="8"
+              />
+            </el-form-item>
+            <el-form-item label="栏目">
+              <el-select
+                v-model="articleColumnId"
+                placeholder="选择栏目"
+              >
+                <el-option
+                  v-for="column in columns"
+                  :key="column.id"
+                  :label="column.name"
+                  :value="column.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button
+                type="primary"
+                native-type="submit"
+                :disabled="contentPending"
+              >
+                {{ editingArticleId ? '保存文章' : '新建文章' }}
+              </el-button>
+              <el-button
+                v-if="editingArticleId"
+                :disabled="contentPending"
+                @click="resetArticleForm"
+              >
+                取消
+              </el-button>
+            </el-form-item>
+          </el-form>
+          <el-table
+            :data="articles"
+            empty-text="还没有文章"
+          >
+            <el-table-column
+              prop="title"
+              label="标题"
+            />
+            <el-table-column
+              label="栏目"
+              width="160"
+            >
+              <template #default="{ row }">
+                {{ columnLabel(row.columnId) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="状态"
+              width="100"
+            >
+              <template #default="{ row }">
+                {{ statusLabel(row.status) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="发布时间"
+              width="200"
+            >
+              <template #default="{ row }">
+                {{ formatPublishedAt(row.publishedAt) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="操作"
+              width="280"
+            >
+              <template #default="{ row }">
+                <el-button
+                  size="small"
+                  :disabled="contentPending"
+                  @click="onEditArticle(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  size="small"
+                  :disabled="contentPending || row.status === 'published'"
+                  @click="onPublish(row)"
+                >
+                  发布
+                </el-button>
+                <el-button
+                  size="small"
+                  :disabled="contentPending || row.status === 'draft'"
+                  @click="onUnpublish(row)"
+                >
+                  撤回
+                </el-button>
+                <el-button
+                  size="small"
+                  type="danger"
+                  :disabled="contentPending"
+                  @click="onDeleteArticle(row)"
+                >
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+      </el-main>
+    </el-container>
+  </el-container>
 </template>
 
 <script setup lang="ts">
@@ -328,7 +371,14 @@ const articleBody = ref('')
 const articleColumnId = ref('')
 const editingArticleId = ref<string | null>(null)
 const articleFilter = ref<'' | ArticleStatus>('')
+const section = ref<'columns' | 'articles'>('columns')
 let articleLoadSeq = 0
+
+function onSelectSection(index: string): void {
+  if (index === 'columns' || index === 'articles') {
+    section.value = index
+  }
+}
 
 function apiUrl(path: string): string {
   return `${apiBase.replace(/\/$/, '')}${path}`
@@ -408,6 +458,7 @@ function clearSession(): void {
   currentEmail.value = ''
   columns.value = []
   articles.value = []
+  section.value = 'columns'
   resetColumnForm()
   resetArticleForm()
 }
@@ -819,6 +870,7 @@ async function onLogout(): Promise<void> {
     articles.value = []
     columnMessage.value = ''
     articleMessage.value = ''
+    section.value = 'columns'
     resetColumnForm()
     resetArticleForm()
   } catch {
@@ -846,17 +898,54 @@ onMounted(() => {
 </script>
 
 <style scoped>
-main {
+.login {
   max-width: 960px;
   margin: 24px auto;
   padding: 0 16px;
 }
 
+.admin-shell {
+  min-height: 100vh;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--el-border-color);
+}
+
+.admin-brand {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.admin-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.admin-aside {
+  border-right: 1px solid var(--el-border-color);
+  background: var(--el-bg-color);
+}
+
+.admin-menu {
+  border-right: none;
+  min-height: 100%;
+}
+
 .panel {
-  margin-top: 32px;
+  margin-top: 0;
 }
 
 .toolbar {
-  margin: 16px 0;
+  margin: 0 0 16px;
 }
 </style>
