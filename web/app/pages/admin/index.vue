@@ -3,104 +3,136 @@
     v-if="!currentEmail"
     class="login"
   >
-    <h1>文枢后台</h1>
-    <el-form
-      label-position="top"
-      @submit.prevent="onLogin"
-    >
-      <el-form-item label="邮箱">
-        <el-input
-          v-model="emailInput"
-          type="email"
-          name="email"
-          autocomplete="username"
-          required
-        />
-      </el-form-item>
-      <el-form-item label="密码">
-        <el-input
-          v-model="password"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          required
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button
-          type="primary"
-          native-type="submit"
-          :disabled="pending"
-          :loading="pending"
-        >
-          登录
-        </el-button>
-      </el-form-item>
-    </el-form>
-    <p v-if="errorMessage">
-      {{ errorMessage }}
-    </p>
+    <section class="login-card">
+      <h1>文枢后台</h1>
+      <el-form
+        class="login-form"
+        label-position="top"
+        @submit.prevent="onLogin"
+      >
+        <el-form-item label="邮箱">
+          <el-input
+            v-model="emailInput"
+            type="email"
+            name="email"
+            autocomplete="username"
+            required
+          />
+        </el-form-item>
+        <el-form-item label="密码">
+          <el-input
+            v-model="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button
+            class="login-submit"
+            type="primary"
+            native-type="submit"
+            :disabled="pending"
+            :loading="pending"
+          >
+            登录
+          </el-button>
+        </el-form-item>
+      </el-form>
+      <p
+        v-if="errorMessage"
+        class="login-error"
+      >
+        {{ errorMessage }}
+      </p>
+    </section>
   </main>
-  <el-container
+  <div
     v-else
     class="admin-shell"
-    direction="vertical"
   >
-    <el-header
-      class="admin-header"
-      height="60px"
-    >
-      <span class="admin-brand">文枢</span>
-      <div class="admin-account">
-        <el-text tag="span">
-          {{ currentEmail }}
-        </el-text>
-        <el-button
-          :disabled="pending"
-          @click="onLogout"
-        >
-          退出
-        </el-button>
+    <aside class="admin-aside">
+      <div class="admin-brand">
+        文枢
       </div>
-    </el-header>
-    <el-container class="admin-body">
-      <el-aside
-        class="admin-aside"
-        width="200px"
+      <el-menu
+        class="admin-menu"
+        :default-active="section"
+        @select="onSelectSection"
       >
-        <el-menu
-          class="admin-menu"
-          :default-active="section"
-          @select="onSelectSection"
-        >
-          <el-menu-item index="columns">
-            栏目
-          </el-menu-item>
-          <el-menu-item index="articles">
-            文章
-          </el-menu-item>
-        </el-menu>
-      </el-aside>
-      <el-main class="admin-main">
-        <p v-if="errorMessage">
-          {{ errorMessage }}
-        </p>
+        <el-menu-item index="columns">
+          <el-icon>
+            <Folder />
+          </el-icon>
+          <span>栏目</span>
+        </el-menu-item>
+        <el-menu-item index="articles">
+          <el-icon>
+            <Document />
+          </el-icon>
+          <span>文章</span>
+        </el-menu-item>
+      </el-menu>
+    </aside>
+    <div class="admin-column">
+      <header class="admin-toolbar">
+        <h2>{{ section === 'columns' ? '栏目' : '文章' }}</h2>
+        <div class="toolbar-actions">
+          <el-radio-group
+            v-if="section === 'articles'"
+            v-model="articleFilter"
+            @change="onArticleFilterChange"
+          >
+            <el-radio-button value="">
+              全部
+            </el-radio-button>
+            <el-radio-button value="draft">
+              草稿
+            </el-radio-button>
+            <el-radio-button value="published">
+              已发布
+            </el-radio-button>
+          </el-radio-group>
+          <el-button
+            v-if="section === 'columns'"
+            type="primary"
+            :disabled="contentPending"
+            @click="openCreateColumn"
+          >
+            新建栏目
+          </el-button>
+          <el-button
+            v-else
+            type="primary"
+            :disabled="contentPending"
+            @click="openCreateArticle"
+          >
+            新建文章
+          </el-button>
+          <span class="admin-email">{{ currentEmail }}</span>
+          <el-button
+            :disabled="pending"
+            @click="onLogout"
+          >
+            退出
+          </el-button>
+        </div>
+      </header>
+      <div class="admin-content">
         <section
           v-if="section === 'columns'"
           class="panel"
         >
-          <div class="panel-heading">
-            <h2>栏目</h2>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateColumn"
-            >
-              新建栏目
-            </el-button>
-          </div>
+          <p
+            v-if="errorMessage"
+            class="panel-message"
+          >
+            {{ errorMessage }}
+          </p>
           <el-text
             v-if="columnMessage"
+            class="panel-message"
             type="danger"
             tag="p"
           >
@@ -158,6 +190,7 @@
               {{ columnFormMessage }}
             </el-text>
             <el-form
+              class="dialog-form"
               label-position="top"
               @submit.prevent="onSaveColumn"
             >
@@ -198,34 +231,15 @@
           v-else
           class="panel"
         >
-          <div class="panel-heading">
-            <h2>文章</h2>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateArticle"
-            >
-              新建文章
-            </el-button>
-          </div>
-          <div class="toolbar">
-            <el-radio-group
-              v-model="articleFilter"
-              @change="onArticleFilterChange"
-            >
-              <el-radio-button value="">
-                全部
-              </el-radio-button>
-              <el-radio-button value="draft">
-                草稿
-              </el-radio-button>
-              <el-radio-button value="published">
-                已发布
-              </el-radio-button>
-            </el-radio-group>
-          </div>
+          <p
+            v-if="errorMessage"
+            class="panel-message"
+          >
+            {{ errorMessage }}
+          </p>
           <el-text
             v-if="articleMessage"
+            class="panel-message"
             type="danger"
             tag="p"
           >
@@ -249,10 +263,12 @@
             </el-table-column>
             <el-table-column
               label="状态"
-              width="100"
+              width="120"
             >
               <template #default="{ row }">
-                {{ statusLabel(row.status) }}
+                <el-tag :type="row.status === 'published' ? 'success' : 'info'">
+                  {{ statusLabel(row.status) }}
+                </el-tag>
               </template>
             </el-table-column>
             <el-table-column
@@ -316,6 +332,7 @@
               {{ articleFormMessage }}
             </el-text>
             <el-form
+              class="dialog-form"
               label-position="top"
               @submit.prevent="onSaveArticle"
             >
@@ -332,7 +349,10 @@
                   :rows="3"
                 />
               </el-form-item>
-              <el-form-item label="正文">
+              <el-form-item
+                class="article-body"
+                label="正文"
+              >
                 <el-input
                   v-model="articleBody"
                   type="textarea"
@@ -371,13 +391,18 @@
             </template>
           </el-dialog>
         </section>
-      </el-main>
-    </el-container>
-  </el-container>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, useRuntimeConfig } from '#imports'
+import { Document, Folder } from '@element-plus/icons-vue'
+import { onMounted, onUnmounted, ref, useRuntimeConfig } from '#imports'
+
+if (import.meta.client) {
+  document.documentElement.classList.add('dark')
+}
 
 const tokenStorageKey = 'wenshu.admin.token'
 const apiBase = useRuntimeConfig().public.apiBase
@@ -1005,6 +1030,12 @@ async function onLogout(): Promise<void> {
   }
 }
 
+onUnmounted(() => {
+  if (import.meta.client) {
+    document.documentElement.classList.remove('dark')
+  }
+})
+
 onMounted(() => {
   const stored = localStorage.getItem(tokenStorageKey)
   if (!stored || !apiBase) {
@@ -1023,76 +1054,218 @@ onMounted(() => {
 </script>
 
 <style scoped>
+:global(html.dark),
+:global(html.dark body) {
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+}
+
 .login {
-  max-width: 960px;
-  margin: 24px auto;
-  padding: 0 16px;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 24px;
+  overflow: auto;
+  background: var(--el-bg-color-page);
+}
+
+.login-card {
+  width: min(100%, 400px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 32px 32px 16px;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.login-card h1 {
+  margin: 0 0 24px;
+  color: var(--el-text-color-primary);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.login-form :deep(.el-input) {
+  width: 100%;
+}
+
+.login-submit {
+  width: 100%;
+}
+
+.login-error {
+  margin: 0 0 16px;
+  color: var(--el-color-danger);
 }
 
 .admin-shell {
   position: fixed;
   inset: 0;
-  overflow: hidden;
-  background: var(--el-bg-color);
-}
-
-.admin-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--el-border-color);
-}
-
-.admin-brand {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.admin-account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.admin-body {
-  flex: 1;
-  min-height: 0;
+  flex-direction: row;
   overflow: hidden;
-}
-
-.admin-main {
-  min-height: 0;
-  overflow: auto;
+  background: var(--el-bg-color-page);
 }
 
 .admin-aside {
-  border-right: 1px solid var(--el-border-color);
-  background: var(--el-bg-color);
+  display: flex;
+  flex: 0 0 240px;
+  flex-direction: column;
+  width: 240px;
+  height: 100%;
   overflow: hidden;
+  background: var(--el-bg-color);
+  border-right: 1px solid var(--el-border-color-lighter);
+  box-sizing: border-box;
+}
+
+.admin-brand {
+  flex: 0 0 auto;
+  padding: 20px 16px 8px;
+  color: var(--el-text-color-primary);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .admin-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--el-text-color-regular);
+  --el-menu-hover-text-color: var(--el-text-color-primary);
+  --el-menu-active-color: var(--el-text-color-primary);
+  --el-menu-hover-bg-color: var(--el-fill-color);
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  background: transparent;
   border-right: none;
-  min-height: 100%;
+  box-sizing: border-box;
+}
+
+.admin-menu :deep(.el-menu-item) {
+  height: 40px;
+  margin: 4px 0;
+  color: var(--el-text-color-regular);
+  line-height: 40px;
+  border-radius: 8px;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.admin-menu :deep(.el-menu-item:hover) {
+  color: var(--el-text-color-primary);
+  background-color: var(--el-fill-color);
+}
+
+.admin-menu :deep(.el-menu-item.is-active) {
+  color: var(--el-text-color-primary);
+  background-color: var(--el-fill-color-light);
+}
+
+.admin-column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  box-sizing: border-box;
+}
+
+.admin-toolbar h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.admin-email {
+  flex: 0 1 auto;
+  max-width: 240px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  box-sizing: border-box;
 }
 
 .panel {
-  margin-top: 0;
+  overflow: hidden;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
 }
 
-.panel-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+.panel :deep(.el-table) {
+  width: 100%;
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
 }
 
-.panel-heading h2 {
+.panel-message {
   margin: 0;
+  padding: 12px 16px 0;
+  color: var(--el-color-danger);
 }
 
-.toolbar {
-  margin: 0 0 16px;
+.dialog-form :deep(.el-form-item__content) {
+  display: block;
+}
+
+.dialog-form :deep(.el-input),
+.dialog-form :deep(.el-textarea),
+.dialog-form :deep(.el-select),
+.dialog-form :deep(.el-input-number) {
+  width: 100%;
+  max-width: 100%;
+}
+
+.article-body :deep(.el-textarea__inner) {
+  min-height: 168px;
 }
 </style>
