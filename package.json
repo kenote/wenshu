@@ -1,0 +1,10 @@
+{
+  "name": "wenshu",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm install --prefix web && npm install --prefix api",
+    "lint": "npm run lint --prefix web && npm run lint --prefix api",
+    "typecheck": "npm run typecheck --prefix web && npm run typecheck --prefix api",
+    "test": "node --test tests/scaffold.test.mjs"
+  }
+}
