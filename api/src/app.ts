@@ -11,6 +11,7 @@ import {
   normalizeEmail,
   openPool,
 } from './db.js'
+import { registerAdminContent } from './admin-content.js'
 import { hashPassword, verifyPassword } from './password.js'
 import { hashToken, newToken } from './token.js'
 
@@ -65,9 +66,15 @@ function readCredentials(body: unknown): { email: string; password: string } | n
   return { email, password }
 }
 
-function isAuthPath(url: string): boolean {
-  const path = url.split('?')[0]
-  return path === '/auth/login' || path === '/auth/logout' || path === '/auth/me'
+function browserApiKind(url: string): 'auth' | 'admin' | null {
+  const path = url.split('?')[0] ?? ''
+  if (path === '/auth/login' || path === '/auth/logout' || path === '/auth/me') {
+    return 'auth'
+  }
+  if (path.startsWith('/admin/')) {
+    return 'admin'
+  }
+  return null
 }
 
 export async function createApp(pool: Pool | null, options: CreateAppOptions = {}): Promise<FastifyInstance> {
@@ -75,12 +82,16 @@ export async function createApp(pool: Pool | null, options: CreateAppOptions = {
   const app = Fastify({ logger: options.logger ?? true })
 
   app.addHook('onRequest', async (request, reply) => {
-    if (!isAuthPath(request.url)) {
+    const kind = browserApiKind(request.url)
+    if (!kind) {
       return
     }
     reply.header('Access-Control-Allow-Origin', '*')
     reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
-    reply.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    reply.header(
+      'Access-Control-Allow-Methods',
+      kind === 'admin' ? 'GET, POST, PATCH, DELETE, OPTIONS' : 'GET, POST, OPTIONS',
+    )
     if (request.method === 'OPTIONS') {
       reply.code(204)
       reply.send()
@@ -144,6 +155,8 @@ export async function createApp(pool: Pool | null, options: CreateAppOptions = {
   app.post('/auth/logout', async (request, reply) => {
     return endSession(pool, request, reply)
   })
+
+  registerAdminContent(app, pool)
 
   app.get('/auth/me', async (request, reply) => {
     if (!pool) {

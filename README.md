@@ -1,6 +1,6 @@
 # 文枢
 
-文枢目前提供前后端分离的运行骨架，以及管理员登录。没有文章、栏目、发布、媒体库、评论、搜索或角色权限。
+文枢目前提供前后端分离的运行骨架、管理员登录，以及登录后的栏目和文章管理。没有媒体库、评论、搜索、注册或角色权限。前台不展示文章。
 
 ## 服务
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | web | Nuxt 4（Vue 3）前端。`/` 服务端渲染，`/admin` 与 `/admin/**` 由 `routeRules` 关闭 SSR，在浏览器里渲染。 | http://localhost:3000 |
 | api | Fastify HTTP API，只用 TypeScript，不渲染页面。 | http://localhost:3001 |
-| db | PostgreSQL 16。api 启动时创建 `admins` 和 `sessions`。 | 仅 Compose 网络内的 `db:5432` |
+| db | PostgreSQL 16。api 启动时创建 `admins`、`sessions`、`columns` 和 `articles`。 | 仅 Compose 网络内的 `db:5432` |
 
 数据库名、用户、密码都是 `wenshu`。api 在 Compose 里的连接串是 `postgres://wenshu:wenshu@db:5432/wenshu`。数据库端口不映射到宿主机。
 
@@ -37,13 +37,38 @@
 
 `GET /auth/me` 使用同一请求头。成功时 HTTP 200，正文 `{ "email": "<邮箱>" }`。没有令牌、令牌错误、令牌过期或已经退出，都是 HTTP 401。
 
-`/admin` 关闭了服务端渲染。未登录时显示邮箱、密码和登录按钮。登录成功后显示当前邮箱和退出按钮。退出后回到登录表单。令牌保存在浏览器的 `localStorage`（键名 `wenshu.admin.token`）。页面请求 API 时带上 `Authorization`。API 根地址只用 `runtimeConfig.public.apiBase`。前台 `/` 仍然是服务端渲染的空页面，没有登录。
+`/admin` 关闭了服务端渲染。未登录时显示邮箱、密码和登录按钮。登录成功后显示当前邮箱、退出按钮，以及栏目和文章管理。退出后回到登录表单。令牌保存在浏览器的 `localStorage`（键名 `wenshu.admin.token`）。页面请求 API 时带上 `Authorization`。API 根地址只用 `runtimeConfig.public.apiBase`。前台 `/` 仍然是服务端渲染的空页面，不请求文章接口，也不列出文章。
 
 ```bash
 curl -sS -H 'Content-Type: application/json' \
   -d '{"email":"admin@wenshu.local","password":"wenshu-admin"}' \
   http://localhost:3001/auth/login
 ```
+
+## 栏目和文章
+
+栏目有名称和排序。名称会去掉首尾空白，去掉后仍为空则 HTTP 400。排序必须是 PostgreSQL `integer` 范围内的整数。文章有标题、摘要、Markdown 正文和所属栏目。一篇文章只属于一个栏目。正文按原文写入 `articles.body`，不转成 HTML。
+
+这些接口都要有效的管理员令牌，请求头是 `Authorization: Bearer <令牌>`。没有令牌或令牌无效时 HTTP 401，正文 `{ "error": "unauthorized" }`，数据库不新增行。不提供不带令牌的公开读取接口。字段不合法时 HTTP 400，正文 `{ "error": "bad request" }`。资源不存在时 HTTP 404，正文 `{ "error": "not found" }`。
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| `GET` | `/admin/columns` | 栏目列表，按排序和 id 升序 |
+| `POST` | `/admin/columns` | 创建栏目。JSON 为 `name`、`sort`。成功时 HTTP 201 |
+| `PATCH` | `/admin/columns/:id` | 修改名称和排序。JSON 仍为 `name`、`sort` |
+| `DELETE` | `/admin/columns/:id` | 栏目下没有文章时删除，HTTP 204。还有文章时 HTTP 409，正文 `{ "error": "conflict" }`，文章不删除 |
+| `GET` | `/admin/articles` | 文章列表。查询参数 `status` 可以是 `draft` 或 `published`；不带则返回全部 |
+| `POST` | `/admin/articles` | 创建文章。JSON 为 `title`、`summary`、`body`、`columnId`。新文章状态是 `draft`，`publishedAt` 为 `null`。成功时 HTTP 201 |
+| `PATCH` | `/admin/articles/:id` | 修改标题、摘要、正文和所属栏目。不改变状态，也不能靠它发布 |
+| `DELETE` | `/admin/articles/:id` | 删除文章，HTTP 204 |
+| `POST` | `/admin/articles/:id/publish` | 状态变为 `published`，并写入发布时间。已经发布时保留原来的发布时间 |
+| `POST` | `/admin/articles/:id/unpublish` | 状态变为 `draft`，发布时间改为 `null` |
+
+栏目 JSON 是 `{ "id", "name", "sort" }`。文章 JSON 是 `{ "id", "title", "summary", "body", "columnId", "status", "publishedAt" }`。`id` 和 `columnId` 是字符串。列表是 JSON 数组。
+
+这些接口和登录一样带 `Access-Control-Allow-Origin: *`，供另一个端口上的后台页面调用。`/health` 仍然不带这个头。
+
+后台登录后可以新建、改名、改排序和删除栏目。删除被拒绝时页面显示失败，栏目和文章都还在。文章可以按全部、草稿或已发布查看，并能新建、编辑、删除、发布和撤回到草稿。正文用多行文本框编辑，不做富文本。
 
 ## 用 Docker 启动
 
@@ -99,4 +124,4 @@ npm run typecheck
 npm run test
 ```
 
-`lint` 用 ESLint 检查 `web` 和 `api`。`typecheck` 用 `nuxt typecheck` 检查 `web`，用 `tsc --noEmit` 检查 `api`。`test` 会先编译 `api`，再跑 Node 自带测试。其中脚手架测试不访问数据库。认证测试会临时启动一个 Postgres 16 容器，走真实的登录和会话，结束时删除该容器。认证测试使用自己的账号，不使用上面的本地默认管理员。
+`lint` 用 ESLint 检查 `web` 和 `api`。`typecheck` 用 `nuxt typecheck` 检查 `web`，用 `tsc --noEmit` 检查 `api`。`test` 会先编译 `api`，再跑 Node 自带测试。其中脚手架测试不访问数据库。认证测试和栏目文章测试各自临时启动一个 Postgres 16 容器，走真实的 SQL 和接口，结束时删除该容器。它们使用自己的账号，不使用上面的本地默认管理员。
