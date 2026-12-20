@@ -1,41 +1,23 @@
-import Fastify from 'fastify'
-import { Pool } from 'pg'
+import type { FastifyInstance } from 'fastify'
+import { createApp } from './app.js'
+import { openPool } from './db.js'
 
 const connectionString = process.env.DATABASE_URL
-const pool = connectionString
-  ? new Pool({
-      connectionString,
-      max: 2,
-      connectionTimeoutMillis: 2000,
-      query_timeout: 2000,
-    })
-  : null
+const pool = connectionString ? openPool(connectionString) : null
 
-const app = Fastify({ logger: true })
+let app: FastifyInstance
+try {
+  app = await createApp(pool, {
+    adminEmail: process.env.ADMIN_EMAIL,
+    adminPassword: process.env.ADMIN_PASSWORD,
+  })
+} catch (error) {
+  await pool?.end()
+  throw error
+}
 
 pool?.on('error', (err) => {
   app.log.error({ err }, 'postgres pool error')
-})
-
-app.get('/health', async (request, reply) => {
-  if (!pool) {
-    reply.code(503)
-    return { postgres: 'disconnected' }
-  }
-
-  try {
-    const result = await pool.query('SELECT 1 AS ok')
-    if (result.rowCount !== 1) {
-      reply.code(503)
-      return { postgres: 'disconnected' }
-    }
-    return { postgres: 'connected' }
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error('postgres health check failed')
-    request.log.error({ err }, 'postgres health check failed')
-    reply.code(503)
-    return { postgres: 'disconnected' }
-  }
 })
 
 function readPort(value: string | undefined): number {
