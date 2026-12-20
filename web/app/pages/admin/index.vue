@@ -62,55 +62,82 @@
         @select="onSelectSection"
       >
         <el-menu-item index="columns">
-          栏目
+          <el-icon>
+            <Folder />
+          </el-icon>
+          <span>栏目</span>
         </el-menu-item>
         <el-menu-item index="articles">
-          文章
+          <el-icon>
+            <Document />
+          </el-icon>
+          <span>文章</span>
         </el-menu-item>
       </el-menu>
-      <div class="admin-account">
-        <span class="admin-email">{{ currentEmail }}</span>
-        <el-button
-          size="small"
-          :disabled="pending"
-          @click="onLogout"
-        >
-          退出
-        </el-button>
-      </div>
     </aside>
-    <div class="admin-stage">
-      <section
-        v-if="section === 'columns'"
-        class="panel"
-      >
-        <header class="panel-toolbar">
-          <h2>栏目</h2>
-          <div class="panel-actions">
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateColumn"
-            >
-              新建栏目
-            </el-button>
-          </div>
-        </header>
-        <p
-          v-if="errorMessage"
-          class="panel-message"
+    <div class="admin-column">
+      <header class="admin-toolbar">
+        <h2>{{ section === 'columns' ? '栏目' : '文章' }}</h2>
+        <div class="toolbar-actions">
+          <el-radio-group
+            v-if="section === 'articles'"
+            v-model="articleFilter"
+            @change="onArticleFilterChange"
+          >
+            <el-radio-button value="">
+              全部
+            </el-radio-button>
+            <el-radio-button value="draft">
+              草稿
+            </el-radio-button>
+            <el-radio-button value="published">
+              已发布
+            </el-radio-button>
+          </el-radio-group>
+          <el-button
+            v-if="section === 'columns'"
+            type="primary"
+            :disabled="contentPending"
+            @click="openCreateColumn"
+          >
+            新建栏目
+          </el-button>
+          <el-button
+            v-else
+            type="primary"
+            :disabled="contentPending"
+            @click="openCreateArticle"
+          >
+            新建文章
+          </el-button>
+          <span class="admin-email">{{ currentEmail }}</span>
+          <el-button
+            :disabled="pending"
+            @click="onLogout"
+          >
+            退出
+          </el-button>
+        </div>
+      </header>
+      <div class="admin-content">
+        <section
+          v-if="section === 'columns'"
+          class="panel"
         >
-          {{ errorMessage }}
-        </p>
-        <el-text
-          v-if="columnMessage"
-          class="panel-message"
-          type="danger"
-          tag="p"
-        >
-          {{ columnMessage }}
-        </el-text>
-        <div class="panel-scroll">
+          <p
+            v-if="errorMessage"
+            class="panel-message"
+          >
+            {{ errorMessage }}
+          </p>
+          <el-text
+            v-if="columnMessage"
+            class="panel-message"
+            type="danger"
+            tag="p"
+          >
+            {{ columnMessage }}
+          </el-text>
           <el-table
             :data="columns"
             empty-text="还没有栏目"
@@ -147,105 +174,77 @@
               </template>
             </el-table-column>
           </el-table>
-        </div>
-        <el-dialog
-          v-model="columnDialogVisible"
-          :title="editingColumnId ? '编辑栏目' : '新建栏目'"
-          width="480px"
-          append-to-body
-          :before-close="beforeCloseDialog"
-          @closed="onColumnDialogClosed"
+          <el-dialog
+            v-model="columnDialogVisible"
+            :title="editingColumnId ? '编辑栏目' : '新建栏目'"
+            width="480px"
+            append-to-body
+            :before-close="beforeCloseDialog"
+            @closed="onColumnDialogClosed"
+          >
+            <el-text
+              v-if="columnFormMessage"
+              type="danger"
+              tag="p"
+            >
+              {{ columnFormMessage }}
+            </el-text>
+            <el-form
+              class="dialog-form"
+              label-position="top"
+              @submit.prevent="onSaveColumn"
+            >
+              <el-form-item label="名称">
+                <el-input
+                  v-model="columnName"
+                  name="column-name"
+                />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number
+                  v-model="columnSort"
+                  :step="1"
+                  :step-strictly="true"
+                />
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button
+                :disabled="contentPending"
+                @click="closeColumnDialog"
+              >
+                取消
+              </el-button>
+              <el-button
+                type="primary"
+                :disabled="contentPending"
+                :loading="contentPending"
+                @click="onSaveColumn"
+              >
+                保存
+              </el-button>
+            </template>
+          </el-dialog>
+        </section>
+
+        <section
+          v-else
+          class="panel"
         >
+          <p
+            v-if="errorMessage"
+            class="panel-message"
+          >
+            {{ errorMessage }}
+          </p>
           <el-text
-            v-if="columnFormMessage"
+            v-if="articleMessage"
+            class="panel-message"
             type="danger"
             tag="p"
           >
-            {{ columnFormMessage }}
+            {{ articleMessage }}
           </el-text>
-          <el-form
-            class="dialog-form"
-            label-position="top"
-            @submit.prevent="onSaveColumn"
-          >
-            <el-form-item label="名称">
-              <el-input
-                v-model="columnName"
-                name="column-name"
-              />
-            </el-form-item>
-            <el-form-item label="排序">
-              <el-input-number
-                v-model="columnSort"
-                :step="1"
-                :step-strictly="true"
-              />
-            </el-form-item>
-          </el-form>
-          <template #footer>
-            <el-button
-              :disabled="contentPending"
-              @click="closeColumnDialog"
-            >
-              取消
-            </el-button>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              :loading="contentPending"
-              @click="onSaveColumn"
-            >
-              保存
-            </el-button>
-          </template>
-        </el-dialog>
-      </section>
-
-      <section
-        v-else
-        class="panel"
-      >
-        <header class="panel-toolbar">
-          <h2>文章</h2>
-          <div class="panel-actions">
-            <el-radio-group
-              v-model="articleFilter"
-              @change="onArticleFilterChange"
-            >
-              <el-radio-button value="">
-                全部
-              </el-radio-button>
-              <el-radio-button value="draft">
-                草稿
-              </el-radio-button>
-              <el-radio-button value="published">
-                已发布
-              </el-radio-button>
-            </el-radio-group>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              @click="openCreateArticle"
-            >
-              新建文章
-            </el-button>
-          </div>
-        </header>
-        <p
-          v-if="errorMessage"
-          class="panel-message"
-        >
-          {{ errorMessage }}
-        </p>
-        <el-text
-          v-if="articleMessage"
-          class="panel-message"
-          type="danger"
-          tag="p"
-        >
-          {{ articleMessage }}
-        </el-text>
-        <div class="panel-scroll">
           <el-table
             :data="articles"
             empty-text="还没有文章"
@@ -317,88 +316,93 @@
               </template>
             </el-table-column>
           </el-table>
-        </div>
-        <el-dialog
-          v-model="articleDialogVisible"
-          :title="editingArticleId ? '编辑文章' : '新建文章'"
-          width="640px"
-          append-to-body
-          :before-close="beforeCloseDialog"
-          @closed="onArticleDialogClosed"
-        >
-          <el-text
-            v-if="articleFormMessage"
-            type="danger"
-            tag="p"
+          <el-dialog
+            v-model="articleDialogVisible"
+            :title="editingArticleId ? '编辑文章' : '新建文章'"
+            width="640px"
+            append-to-body
+            :before-close="beforeCloseDialog"
+            @closed="onArticleDialogClosed"
           >
-            {{ articleFormMessage }}
-          </el-text>
-          <el-form
-            class="dialog-form"
-            label-position="top"
-            @submit.prevent="onSaveArticle"
-          >
-            <el-form-item label="标题">
-              <el-input
-                v-model="articleTitle"
-                name="article-title"
-              />
-            </el-form-item>
-            <el-form-item label="摘要">
-              <el-input
-                v-model="articleSummary"
-                type="textarea"
-                :rows="3"
-              />
-            </el-form-item>
-            <el-form-item
-              class="article-body"
-              label="正文"
+            <el-text
+              v-if="articleFormMessage"
+              type="danger"
+              tag="p"
             >
-              <el-input
-                v-model="articleBody"
-                type="textarea"
-                :rows="8"
-              />
-            </el-form-item>
-            <el-form-item label="栏目">
-              <el-select
-                v-model="articleColumnId"
-                placeholder="选择栏目"
-              >
-                <el-option
-                  v-for="column in columns"
-                  :key="column.id"
-                  :label="column.name"
-                  :value="column.id"
+              {{ articleFormMessage }}
+            </el-text>
+            <el-form
+              class="dialog-form"
+              label-position="top"
+              @submit.prevent="onSaveArticle"
+            >
+              <el-form-item label="标题">
+                <el-input
+                  v-model="articleTitle"
+                  name="article-title"
                 />
-              </el-select>
-            </el-form-item>
-          </el-form>
-          <template #footer>
-            <el-button
-              :disabled="contentPending"
-              @click="closeArticleDialog"
-            >
-              取消
-            </el-button>
-            <el-button
-              type="primary"
-              :disabled="contentPending"
-              :loading="contentPending"
-              @click="onSaveArticle"
-            >
-              保存
-            </el-button>
-          </template>
-        </el-dialog>
-      </section>
+              </el-form-item>
+              <el-form-item label="摘要">
+                <el-input
+                  v-model="articleSummary"
+                  type="textarea"
+                  :rows="3"
+                />
+              </el-form-item>
+              <el-form-item
+                class="article-body"
+                label="正文"
+              >
+                <el-input
+                  v-model="articleBody"
+                  type="textarea"
+                  :rows="8"
+                />
+              </el-form-item>
+              <el-form-item label="栏目">
+                <el-select
+                  v-model="articleColumnId"
+                  placeholder="选择栏目"
+                >
+                  <el-option
+                    v-for="column in columns"
+                    :key="column.id"
+                    :label="column.name"
+                    :value="column.id"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button
+                :disabled="contentPending"
+                @click="closeArticleDialog"
+              >
+                取消
+              </el-button>
+              <el-button
+                type="primary"
+                :disabled="contentPending"
+                :loading="contentPending"
+                @click="onSaveArticle"
+              >
+                保存
+              </el-button>
+            </template>
+          </el-dialog>
+        </section>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, useRuntimeConfig } from '#imports'
+import { Document, Folder } from '@element-plus/icons-vue'
+import { onMounted, onUnmounted, ref, useRuntimeConfig } from '#imports'
+
+if (import.meta.client) {
+  document.documentElement.classList.add('dark')
+}
 
 const tokenStorageKey = 'wenshu.admin.token'
 const apiBase = useRuntimeConfig().public.apiBase
@@ -1026,6 +1030,12 @@ async function onLogout(): Promise<void> {
   }
 }
 
+onUnmounted(() => {
+  if (import.meta.client) {
+    document.documentElement.classList.remove('dark')
+  }
+})
+
 onMounted(() => {
   const stored = localStorage.getItem(tokenStorageKey)
   if (!stored || !apiBase) {
@@ -1044,6 +1054,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
+:global(html.dark),
+:global(html.dark body) {
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+}
+
 .login {
   position: fixed;
   inset: 0;
@@ -1061,10 +1077,9 @@ onMounted(() => {
   box-sizing: border-box;
   margin: auto;
   padding: 32px 32px 16px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--el-border-radius-base);
-  box-shadow: var(--el-box-shadow-light);
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
 }
 
 .login-card h1 {
@@ -1106,7 +1121,7 @@ onMounted(() => {
   height: 100%;
   overflow: hidden;
   background: var(--el-bg-color);
-  border-right: 1px solid var(--el-border-color-light);
+  border-right: 1px solid var(--el-border-color-lighter);
   box-sizing: border-box;
 }
 
@@ -1121,6 +1136,11 @@ onMounted(() => {
 }
 
 .admin-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--el-text-color-regular);
+  --el-menu-hover-text-color: var(--el-text-color-primary);
+  --el-menu-active-color: var(--el-text-color-primary);
+  --el-menu-hover-bg-color: var(--el-fill-color);
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
@@ -1134,62 +1154,33 @@ onMounted(() => {
 .admin-menu :deep(.el-menu-item) {
   height: 40px;
   margin: 4px 0;
+  color: var(--el-text-color-regular);
   line-height: 40px;
-  border-radius: var(--el-border-radius-base);
+  border-radius: 8px;
   overflow: visible;
   white-space: nowrap;
 }
 
+.admin-menu :deep(.el-menu-item:hover) {
+  color: var(--el-text-color-primary);
+  background-color: var(--el-fill-color);
+}
+
 .admin-menu :deep(.el-menu-item.is-active) {
-  color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  background-color: var(--el-fill-color-light);
 }
 
-.admin-account {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding: 12px;
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
-.admin-email {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.admin-stage {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 16px;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.panel {
+.admin-column {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
-  box-shadow: var(--el-box-shadow-lighter);
 }
 
-.panel-toolbar {
+.admin-toolbar {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1202,16 +1193,17 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
-.panel-toolbar h2 {
+.admin-toolbar h2 {
   flex: 0 0 auto;
   margin: 0;
   color: var(--el-text-color-primary);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 32px;
+  white-space: nowrap;
 }
 
-.panel-actions {
+.toolbar-actions {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
@@ -1221,21 +1213,44 @@ onMounted(() => {
   margin-left: auto;
 }
 
+.admin-email {
+  flex: 0 1 auto;
+  max-width: 240px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.panel {
+  overflow: hidden;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.panel :deep(.el-table) {
+  width: 100%;
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: transparent;
+}
+
 .panel-message {
-  flex: 0 0 auto;
   margin: 0;
   padding: 12px 16px 0;
   color: var(--el-color-danger);
-}
-
-.panel-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-.panel-scroll :deep(.el-table) {
-  width: 100%;
 }
 
 .dialog-form :deep(.el-form-item__content) {

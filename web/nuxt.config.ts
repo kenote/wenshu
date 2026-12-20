@@ -6,7 +6,8 @@ export default defineNuxtConfig({
   modules: ['@element-plus/nuxt'],
   elementPlus: {
     defaultLocale: 'zh-cn',
-    // The login page does not use icons. Do not register the full icon set.
+    themes: ['dark'],
+    // Sidebar icons are imported directly. Do not register the full icon set.
     icon: false,
   },
   runtimeConfig: {
