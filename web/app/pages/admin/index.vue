@@ -81,7 +81,7 @@
           </el-menu-item>
         </el-menu>
       </el-aside>
-      <el-main>
+      <el-main class="admin-main">
         <p v-if="errorMessage">
           {{ errorMessage }}
         </p>
@@ -905,7 +905,10 @@ onMounted(() => {
 }
 
 .admin-shell {
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--el-bg-color);
 }
 
 .admin-header {
@@ -929,11 +932,18 @@ onMounted(() => {
 .admin-body {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+
+.admin-main {
+  min-height: 0;
+  overflow: auto;
 }
 
 .admin-aside {
   border-right: 1px solid var(--el-border-color);
   background: var(--el-bg-color);
+  overflow: hidden;
 }
 
 .admin-menu {
